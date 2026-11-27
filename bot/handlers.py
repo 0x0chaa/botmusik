@@ -1,0 +1,198 @@
+import asyncio
+import logging
+import os
+
+from pyrogram import Client, filters
+from pyrogram.enums import ChatMemberStatus
+from pyrogram.errors import FloodWait
+from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+
+from . import config, downloader
+from .downloader import DownloadError, Track, fmt_duration
+from .player import Player, VoiceChatError
+
+log = logging.getLogger(__name__)
+
+HELP = (
+    "🎵 **Bot Musik**\n\n"
+    "**Kirim lagu (MP3)** — bisa di chat pribadi & grup\n"
+    "`/song <judul / link>`\n\n"
+    "**Voice chat grup**\n"
+    "`/play <judul / link>` atau balas file audio dengan /play\n"
+    "`/pause` `/resume` `/skip` `/stop` `/queue`\n\n"
+    "Contoh: `/song tulus hati-hati di jalan`"
+)
+
+CONTROLS = InlineKeyboardMarkup(
+    [[
+        InlineKeyboardButton("⏸", callback_data="pause"),
+        InlineKeyboardButton("▶️", callback_data="resume"),
+        InlineKeyboardButton("⏭", callback_data="skip"),
+        InlineKeyboardButton("⏹", callback_data="stop"),
+    ]]
+)
+
+
+def _query(m: Message) -> str:
+    parts = (m.text or "").split(None, 1)
+    return parts[1].strip() if len(parts) > 1 else ""
+
+
+def _name(user) -> str:
+    if not user:
+        return "Anonim"
+    return user.mention if hasattr(user, "mention") else (user.first_name or "Anonim")
+
+
+async def _safe(coro_fn, *args, **kwargs):
+    """Jalankan aksi Telegram, tunggu otomatis kalau kena FloodWait."""
+    for _ in range(3):
+        try:
+            return await coro_fn(*args, **kwargs)
+        except FloodWait as e:
+            await asyncio.sleep(e.value + 1)
+    return None
+
+
+async def _can_control(client: Client, chat_id: int, user_id: int, player: Player) -> bool:
+    current = player.now(chat_id)
+    if current and current.requester_id == user_id:
+        return True
+    if config.OWNER_ID and user_id == config.OWNER_ID:
+        return True
+    try:
+        member = await client.get_chat_member(chat_id, user_id)
+        return member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR)
+    except Exception:
+        return False
+
+
+def register(bot: Client, player: Player | None) -> None:
+    os.makedirs(config.DOWNLOAD_DIR, exist_ok=True)
+
+    @bot.on_message(filters.command(["start", "help"]))
+    async def start(_, m: Message):
+        await _safe(m.reply, HELP, disable_web_page_preview=True)
+
+    @bot.on_message(filters.command("ping"))
+    async def ping(_, m: Message):
+        await _safe(m.reply, "🏓 Pong! Bot aktif.")
+
+    # ---------------- /song : kirim MP3 ----------------
+    @bot.on_message(filters.command(["song", "mp3"]))
+    async def song(_, m: Message):
+        query = _query(m)
+        if not query:
+            return await _safe(m.reply, "Ketik judul atau link. Contoh: `/song noah separuh aku`")
+        status = await _safe(m.reply, "🔎 Mencari lagu...")
+        try:
+            track = await downloader.fetch(query, as_mp3=True)
+        except DownloadError as e:
+            return await _safe(status.edit, f"❌ {e}")
+        except Exception:
+            log.exception("song error")
+            return await _safe(status.edit, "❌ Terjadi kesalahan. Coba lagi.")
+        await _safe(status.edit, "📤 Mengirim...")
+        try:
+            await _safe(
+                m.reply_audio,
+                track.path,
+                title=track.title,
+                performer=track.uploader,
+                duration=track.duration,
+                caption=f"🎵 {track.title}\n⏱ {fmt_duration(track.duration)}",
+            )
+            await _safe(status.delete)
+        except Exception:
+            log.exception("kirim audio gagal")
+            await _safe(status.edit, "❌ Gagal mengirim file.")
+
+    # ---------------- voice chat ----------------
+    if player is None:
+        @bot.on_message(filters.command(["play", "p", "pause", "resume", "skip", "stop", "queue"]))
+        async def no_vc(_, m: Message):
+            await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi). Pakai /song dulu.")
+        return
+
+    @bot.on_message(filters.command(["play", "p"]) & filters.group)
+    async def play(client: Client, m: Message):
+        chat_id = m.chat.id
+        reply = m.reply_to_message
+        media = reply and (reply.audio or reply.voice or reply.document)
+        query = _query(m)
+        if not media and not query:
+            return await _safe(m.reply, "Ketik judul/link, atau balas file audio. Contoh: `/play dewa 19 kangen`")
+
+        status = await _safe(m.reply, "🔎 Menyiapkan lagu...")
+        try:
+            await player.ensure_assistant(chat_id)
+            if media:
+                path = await client.download_media(reply, file_name=config.DOWNLOAD_DIR + "/")
+                title = getattr(media, "title", None) or getattr(media, "file_name", None) or "Audio Telegram"
+                track = Track(title=title, duration=getattr(media, "duration", 0) or 0, path=path)
+            else:
+                track = await downloader.fetch(query)
+            track.requested_by = _name(m.from_user)
+            track.requester_id = m.from_user.id if m.from_user else 0
+            pos = await player.enqueue(chat_id, track)
+        except (DownloadError, VoiceChatError) as e:
+            return await _safe(status.edit, f"❌ {e}")
+        except Exception:
+            log.exception("play error")
+            return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar.")
+
+        if pos == 0:
+            text = (
+                f"▶️ **Sekarang diputar:** {track.title}\n"
+                f"⏱ {fmt_duration(track.duration)} • Diminta oleh: {track.requested_by}"
+            )
+        else:
+            text = f"➕ **Masuk antrean #{pos}:** {track.title} ({fmt_duration(track.duration)})"
+        await _safe(status.edit, text, reply_markup=CONTROLS, disable_web_page_preview=True)
+
+    async def _control(client: Client, chat_id: int, user_id: int, action: str) -> str:
+        if not player.now(chat_id):
+            return "Tidak ada lagu yang diputar."
+        if action != "queue" and not await _can_control(client, chat_id, user_id, player):
+            return "Hanya admin atau yang request lagu ini yang bisa mengatur."
+        if action == "pause":
+            return "⏸ Dijeda." if await player.pause(chat_id) else "Sudah dijeda."
+        if action == "resume":
+            return "▶️ Dilanjutkan." if await player.resume(chat_id) else "Lagu tidak sedang dijeda."
+        if action == "skip":
+            nxt = await player.skip(chat_id)
+            return f"⏭ Dilewati. Sekarang: {nxt.title}" if nxt else "⏭ Dilewati. Antrean habis."
+        if action == "stop":
+            await player.stop(chat_id)
+            return "⏹ Dihentikan & antrean dikosongkan."
+        return ""
+
+    @bot.on_message(filters.command(["pause", "resume", "skip", "stop"]) & filters.group)
+    async def control_cmd(client: Client, m: Message):
+        uid = m.from_user.id if m.from_user else 0
+        try:
+            text = await _control(client, m.chat.id, uid, m.command[0].lower())
+        except Exception:
+            log.exception("control error")
+            text = "❌ Gagal. Coba lagi."
+        await _safe(m.reply, text)
+
+    @bot.on_callback_query(filters.regex(r"^(pause|resume|skip|stop)$"))
+    async def control_btn(client: Client, cq: CallbackQuery):
+        try:
+            text = await _control(client, cq.message.chat.id, cq.from_user.id, cq.data)
+        except Exception:
+            log.exception("button error")
+            text = "Gagal. Coba lagi."
+        await _safe(cq.answer, text[:190], show_alert=False)
+
+    @bot.on_message(filters.command(["queue", "q"]) & filters.group)
+    async def queue(_, m: Message):
+        q = player.queues.get(m.chat.id) or []
+        if not q:
+            return await _safe(m.reply, "Antrean kosong.")
+        lines = [f"▶️ **{q[0].title}** ({fmt_duration(q[0].duration)})"]
+        lines += [f"{i}. {t.title} ({fmt_duration(t.duration)})" for i, t in enumerate(q[1:16], 1)]
+        if len(q) > 16:
+            lines.append(f"...dan {len(q) - 16} lagu lagi")
+        await _safe(m.reply, "\n".join(lines), disable_web_page_preview=True)

@@ -1,0 +1,4 @@
+pyrofork>=2.3
+TgCrypto-pyrofork
+py-tgcalls>=2.1
+yt-dlp[default]

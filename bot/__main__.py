@@ -1,0 +1,71 @@
+import asyncio
+import logging
+import os
+
+from pyrogram import Client, idle
+
+from . import config, downloader, handlers
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logging.getLogger("pyrogram").setLevel(logging.WARNING)
+log = logging.getLogger("botmusik")
+
+
+async def main() -> None:
+    config.check()
+    os.makedirs(config.DOWNLOAD_DIR, exist_ok=True)
+
+    bot = Client(
+        "bot",
+        api_id=config.API_ID,
+        api_hash=config.API_HASH,
+        bot_token=config.BOT_TOKEN,
+        workdir=config.DATA_DIR,
+    )
+    await bot.start()
+    me = await bot.get_me()
+    log.info("Bot @%s aktif", me.username)
+
+    assistant = None
+    player = None
+    if config.SESSION_STRING:
+        from .player import Player
+
+        assistant = Client(
+            "assistant",
+            api_id=config.API_ID,
+            api_hash=config.API_HASH,
+            session_string=config.SESSION_STRING,
+            no_updates=False,
+        )
+        await assistant.start()
+        # isi cache grup supaya assistant "kenal" grup yang sudah diikuti
+        try:
+            async for _ in assistant.get_dialogs():
+                pass
+        except Exception:
+            log.warning("Gagal memuat daftar chat assistant")
+        player = Player(bot, assistant)
+        await player.start()
+        log.info("Assistant voice chat aktif")
+    else:
+        log.warning("SESSION_STRING kosong: fitur voice chat nonaktif, /song tetap jalan")
+
+    handlers.register(bot, player)
+    cleanup = asyncio.create_task(
+        downloader.cleanup_loop(player.files_in_use if player else set)
+    )
+
+    await idle()
+
+    cleanup.cancel()
+    if assistant:
+        await assistant.stop()
+    await bot.stop()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

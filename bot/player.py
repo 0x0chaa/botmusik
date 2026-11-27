@@ -1,0 +1,168 @@
+"""Antrean per grup + streaming ke voice chat lewat py-tgcalls."""
+import asyncio
+import logging
+from collections import defaultdict
+
+from pyrogram import Client
+from pyrogram.errors import FloodWait
+from pytgcalls import PyTgCalls
+from pytgcalls import filters as fl
+from pytgcalls.types import AudioQuality, MediaStream
+
+from .downloader import Track, fmt_duration
+
+log = logging.getLogger(__name__)
+
+
+class VoiceChatError(Exception):
+    pass
+
+
+class Player:
+    def __init__(self, bot: Client, assistant: Client):
+        self.bot = bot
+        self.assistant = assistant
+        self.calls = PyTgCalls(assistant)
+        self.queues: dict[int, list[Track]] = defaultdict(list)
+        self.paused: set[int] = set()
+        self.locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self.joined: set[int] = set()
+        self.calls.on_update(fl.stream_end())(self._on_stream_end)
+
+    async def start(self) -> None:
+        await self.calls.start()
+
+    # ---------- util ----------
+    async def _calls(self, new: str, old: str, *args):
+        """Panggil method py-tgcalls (nama baru v2, fallback nama lama)."""
+        fn = getattr(self.calls, new, None) or getattr(self.calls, old)
+        return await fn(*args)
+
+    def now(self, chat_id: int) -> Track | None:
+        q = self.queues.get(chat_id)
+        return q[0] if q else None
+
+    def files_in_use(self) -> set[str]:
+        return {t.path for q in self.queues.values() for t in q}
+
+    async def ensure_assistant(self, chat_id: int) -> None:
+        """Pastikan akun assistant ada di grup; kalau belum, join lewat link undangan bot."""
+        if chat_id in self.joined:
+            return
+        try:
+            await self.assistant.get_chat_member(chat_id, "me")
+            self.joined.add(chat_id)
+            return
+        except Exception:
+            pass
+        try:
+            link = await self.bot.export_chat_invite_link(chat_id)
+        except Exception as e:
+            raise VoiceChatError(
+                "Assistant belum ada di grup. Jadikan bot admin (izin *Undang pengguna*) "
+                "atau tambahkan akun assistant secara manual."
+            ) from e
+        try:
+            await self.assistant.join_chat(link)
+        except Exception as e:
+            if "USER_ALREADY_PARTICIPANT" not in str(e):
+                raise VoiceChatError("Akun assistant gagal masuk grup (mungkin dibanned).") from e
+        self.joined.add(chat_id)
+
+    # ---------- kontrol ----------
+    async def _play(self, chat_id: int, track: Track) -> None:
+        stream = MediaStream(
+            track.path,
+            audio_parameters=AudioQuality.HIGH,
+            video_flags=MediaStream.Flags.IGNORE,
+        )
+        try:
+            await self.calls.play(chat_id, stream)
+        except Exception as e:
+            name = type(e).__name__
+            if "NoActive" in name or "GROUPCALL" in str(e).upper():
+                raise VoiceChatError(
+                    "Voice chat belum aktif. Mulai voice chat dulu, atau jadikan akun assistant "
+                    "admin dengan izin *Kelola obrolan suara*."
+                ) from e
+            raise
+        self.paused.discard(chat_id)
+
+    async def enqueue(self, chat_id: int, track: Track) -> int:
+        """Masukkan lagu. Return 0 kalau langsung diputar, selain itu posisi antrean."""
+        async with self.locks[chat_id]:
+            q = self.queues[chat_id]
+            q.append(track)
+            if len(q) == 1:
+                try:
+                    await self._play(chat_id, track)
+                except Exception:
+                    q.clear()
+                    raise
+                return 0
+            return len(q) - 1
+
+    async def _advance(self, chat_id: int) -> Track | None:
+        async with self.locks[chat_id]:
+            q = self.queues.get(chat_id)
+            if q:
+                q.pop(0)
+            while q:
+                try:
+                    await self._play(chat_id, q[0])
+                    return q[0]
+                except Exception:
+                    log.exception("Gagal memutar %s, lanjut lagu berikutnya", q[0].title)
+                    q.pop(0)
+            self.queues.pop(chat_id, None)
+            await self._leave(chat_id)
+            return None
+
+    async def skip(self, chat_id: int) -> Track | None:
+        return await self._advance(chat_id)
+
+    async def stop(self, chat_id: int) -> None:
+        async with self.locks[chat_id]:
+            self.queues.pop(chat_id, None)
+            await self._leave(chat_id)
+
+    async def pause(self, chat_id: int) -> bool:
+        if not self.now(chat_id) or chat_id in self.paused:
+            return False
+        await self._calls("pause", "pause_stream", chat_id)
+        self.paused.add(chat_id)
+        return True
+
+    async def resume(self, chat_id: int) -> bool:
+        if not self.now(chat_id) or chat_id not in self.paused:
+            return False
+        await self._calls("resume", "resume_stream", chat_id)
+        self.paused.discard(chat_id)
+        return True
+
+    async def _leave(self, chat_id: int) -> None:
+        self.paused.discard(chat_id)
+        try:
+            await self._calls("leave_call", "leave_group_call", chat_id)
+        except Exception:
+            pass
+
+    # ---------- event ----------
+    async def _on_stream_end(self, _client, update) -> None:
+        stream_type = getattr(update, "stream_type", None)
+        if stream_type is not None and "VIDEO" in str(stream_type).upper():
+            return
+        chat_id = update.chat_id
+        nxt = await self._advance(chat_id)
+        text = (
+            f"▶️ **Sekarang diputar:** {nxt.title} ({fmt_duration(nxt.duration)})\n"
+            f"Diminta oleh: {nxt.requested_by}"
+            if nxt
+            else "✅ Antrean habis, keluar dari voice chat."
+        )
+        try:
+            await self.bot.send_message(chat_id, text)
+        except FloodWait as e:
+            await asyncio.sleep(e.value)
+        except Exception:
+            log.exception("Gagal kirim info lagu")
