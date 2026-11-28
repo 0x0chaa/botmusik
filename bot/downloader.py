@@ -58,6 +58,7 @@ def _opts() -> dict:
 
 def _friendly(err: Exception) -> DownloadError:
     text = str(err)
+    log.warning("yt-dlp error: %s", text)
     if "Sign in to confirm" in text or "not a bot" in text:
         return DownloadError("YouTube memblokir server. Pasang cookies.txt (lihat README).")
     if "Private video" in text or "unavailable" in text.lower():
