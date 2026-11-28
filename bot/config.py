@@ -18,7 +18,7 @@ CACHE_HOURS = _int("CACHE_HOURS", 6)
 # Video (/vplay)
 VIDEO_QUALITY = _int("VIDEO_QUALITY", 480)  # 360 / 480 / 720 / 1080
 MAX_VIDEO_CHATS = _int("MAX_VIDEO_CHATS", 4)  # grup yang boleh streaming video bersamaan
-MAX_VIDEO_DURATION = _int("MAX_VIDEO_DURATION_MIN", 180) * 60  # batas video (3 jam), 0 = tanpa batas
+MAX_VIDEO_DURATION = _int("MAX_VIDEO_DURATION_MIN", 300) * 60  # batas video (5 jam), 0 = tanpa batas
 
 DATA_DIR = os.environ.get("DATA_DIR", "/app/data")
 DOWNLOAD_DIR = os.path.join(DATA_DIR, "downloads")
