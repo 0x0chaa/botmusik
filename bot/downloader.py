@@ -67,9 +67,11 @@ def _friendly(err: Exception) -> DownloadError:
 
 
 def _extract(query: str) -> dict:
+    """Ambil info lagu saja (tanpa format), supaya cepat & tidak memakai link stream lama."""
     target = query if URL_RE.match(query) else f"ytsearch1:{query}"
+    opts = {**_opts(), "extract_flat": "in_playlist"}
     try:
-        with yt_dlp.YoutubeDL(_opts()) as ydl:
+        with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(target, download=False)
     except yt_dlp.utils.DownloadError as e:
         raise _friendly(e) from e
@@ -81,6 +83,11 @@ def _extract(query: str) -> dict:
     if not info:
         raise DownloadError("Lagu tidak ditemukan.")
     return info
+
+
+def _key(info: dict) -> str:
+    extractor = info.get("extractor") or (info.get("ie_key") or "x").lower()
+    return f"{extractor}_{info['id']}"
 
 
 def _cached(key: str, as_mp3: bool) -> str | None:
@@ -95,27 +102,50 @@ def _cached(key: str, as_mp3: bool) -> str | None:
     return None
 
 
+# Kalau YouTube menolak (403), coba ulang memakai klien YouTube lain
+_CLIENT_FALLBACKS = [None, ["tv"], ["web_safari"], ["mweb"], ["android_vr"]]
+
+
+def _source_url(info: dict) -> str:
+    url = info.get("webpage_url") or info.get("url") or ""
+    if not URL_RE.match(url) and info.get("id") and _key(info).startswith("youtube"):
+        url = f"https://www.youtube.com/watch?v={info['id']}"
+    return url
+
+
 def _download(info: dict, as_mp3: bool) -> str:
-    opts = _opts()
-    opts["format"] = "bestaudio/best"
-    if as_mp3:
-        opts["postprocessors"] = [
-            {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}
-        ]
-    try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            result = ydl.process_ie_result(info, download=True)
-            downloads = result.get("requested_downloads") or []
-            path = downloads[0].get("filepath") if downloads else None
-            if not path:
-                path = ydl.prepare_filename(result)
-                if as_mp3:
-                    path = os.path.splitext(path)[0] + ".mp3"
-    except yt_dlp.utils.DownloadError as e:
-        raise _friendly(e) from e
-    if not os.path.isfile(path):
-        raise DownloadError("File hasil unduhan tidak ditemukan.")
-    return path
+    url = _source_url(info)
+    last_err: Exception | None = None
+    for clients in _CLIENT_FALLBACKS:
+        opts = _opts()
+        opts["format"] = "bestaudio[ext=m4a]/bestaudio/best"
+        if clients:
+            opts["extractor_args"] = {"youtube": {"player_client": clients}}
+        if as_mp3:
+            opts["postprocessors"] = [
+                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}
+            ]
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                result = ydl.extract_info(url, download=True)
+                downloads = result.get("requested_downloads") or []
+                path = downloads[0].get("filepath") if downloads else None
+                if not path:
+                    path = ydl.prepare_filename(result)
+                    if as_mp3:
+                        path = os.path.splitext(path)[0] + ".mp3"
+            if os.path.isfile(path):
+                return path
+            last_err = DownloadError("File hasil unduhan tidak ditemukan.")
+        except yt_dlp.utils.DownloadError as e:
+            last_err = e
+            text = str(e)
+            log.warning("Unduh gagal (client=%s): %s", clients or "default", text)
+            if "403" not in text and "Forbidden" not in text and "format is not available" not in text:
+                break  # error lain: tidak ada gunanya ganti client
+    if isinstance(last_err, DownloadError):
+        raise last_err
+    raise _friendly(last_err or Exception("unknown"))
 
 
 async def fetch(query: str, as_mp3: bool = False) -> Track:
@@ -126,7 +156,7 @@ async def fetch(query: str, as_mp3: bool = False) -> Track:
     if config.MAX_DURATION and duration > config.MAX_DURATION:
         raise DownloadError(f"Durasi maksimal {config.MAX_DURATION // 60} menit.")
 
-    key = f"{info.get('extractor', 'x')}_{info['id']}"
+    key = _key(info)
     lock = _locks.setdefault(key, asyncio.Lock())
     async with lock:
         path = _cached(key, as_mp3) or await asyncio.to_thread(_download, info, as_mp3)
@@ -135,7 +165,7 @@ async def fetch(query: str, as_mp3: bool = False) -> Track:
         title=info.get("title") or "Tanpa judul",
         duration=duration,
         path=path,
-        url=info.get("webpage_url") or "",
+        url=_source_url(info),
         uploader=info.get("uploader") or info.get("channel") or "",
     )
 
