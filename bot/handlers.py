@@ -26,10 +26,10 @@ HELP = (
 
 CONTROLS = InlineKeyboardMarkup(
     [[
-        InlineKeyboardButton("⏸", callback_data="pause"),
         InlineKeyboardButton("▶️", callback_data="resume"),
-        InlineKeyboardButton("⏭", callback_data="skip"),
-        InlineKeyboardButton("⏹", callback_data="stop"),
+        InlineKeyboardButton("⏩️", callback_data="skip"),
+        InlineKeyboardButton("⏸️", callback_data="pause"),
+        InlineKeyboardButton("⏹️", callback_data="stop"),
     ], [
         InlineKeyboardButton("❌ Close", callback_data="close"),
     ]]
