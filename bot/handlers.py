@@ -24,21 +24,6 @@ HELP = (
     "Contoh: `/song tulus hati-hati di jalan`"
 )
 
-def _close_button() -> InlineKeyboardButton:
-    """Tombol Close berwarna merah (fitur Telegram baru). Kalau library belum
-    mendukung warna tombol, pakai tombol biasa."""
-    try:
-        from pyrogram import enums
-
-        style_enum = getattr(enums, "ButtonStyle", None)
-        style = getattr(style_enum, "DANGER", None) if style_enum else None
-        if style is not None:
-            return InlineKeyboardButton("Close", callback_data="close", style=style)
-    except Exception:
-        pass
-    return InlineKeyboardButton("❌ Close", callback_data="close")
-
-
 CONTROLS = InlineKeyboardMarkup(
     [[
         InlineKeyboardButton("⏸", callback_data="pause"),
@@ -46,7 +31,7 @@ CONTROLS = InlineKeyboardMarkup(
         InlineKeyboardButton("⏭", callback_data="skip"),
         InlineKeyboardButton("⏹", callback_data="stop"),
     ], [
-        _close_button(),
+        InlineKeyboardButton("❌ Close", callback_data="close"),
     ]]
 )
 
