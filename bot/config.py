@@ -12,7 +12,7 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 SESSION_STRING = os.environ.get("SESSION_STRING", "").strip()
 
 OWNER_ID = _int("OWNER_ID", 0)
-MAX_DURATION = _int("MAX_DURATION_MIN", 0) * 60  # batas audio, 0 = tanpa batas
+MAX_DURATION = _int("MAX_DURATION_MIN", 180) * 60  # batas audio (3 jam), 0 = tanpa batas
 CACHE_HOURS = _int("CACHE_HOURS", 6)
 
 # Video (/vplay)
