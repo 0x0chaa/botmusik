@@ -12,6 +12,9 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 SESSION_STRING = os.environ.get("SESSION_STRING", "").strip()
 
 OWNER_ID = _int("OWNER_ID", 0)
+OWNER_USERNAME = os.environ.get("OWNER_USERNAME", "").strip()
+UPDATES_URL = os.environ.get("UPDATES_URL", "").strip()  # link channel update (opsional)
+SUPPORT_URL = os.environ.get("SUPPORT_URL", "").strip()  # link grup support (opsional)
 MAX_DURATION = _int("MAX_DURATION_MIN", 120) * 60  # batas audio (2 jam), 0 = tanpa batas
 CACHE_HOURS = _int("CACHE_HOURS", 6)
 MAX_PLAYLIST = _int("MAX_PLAYLIST", 25)  # maksimal lagu yang diambil dari 1 playlist/album

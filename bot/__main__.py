@@ -4,7 +4,7 @@ import os
 
 from pyrogram import Client, idle
 
-from . import config, downloader, handlers
+from . import config, downloader, handlers, menu
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,6 +54,7 @@ async def main() -> None:
     else:
         log.warning("SESSION_STRING kosong: fitur voice chat nonaktif, /song tetap jalan")
 
+    menu.register(bot, player)
     handlers.register(bot, player)
     cleanup = asyncio.create_task(
         downloader.cleanup_loop(player.files_in_use if player else set)

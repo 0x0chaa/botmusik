@@ -73,10 +73,6 @@ async def _can_control(client: Client, chat_id: int, user_id: int, player: Playe
 def register(bot: Client, player: Player | None) -> None:
     os.makedirs(config.DOWNLOAD_DIR, exist_ok=True)
 
-    @bot.on_message(filters.command(["start", "help"]))
-    async def start(_, m: Message):
-        await _safe(m.reply, HELP, disable_web_page_preview=True)
-
     @bot.on_message(filters.command("ping"))
     async def ping(_, m: Message):
         await _safe(m.reply, "🏓 Pong! Bot aktif.")
