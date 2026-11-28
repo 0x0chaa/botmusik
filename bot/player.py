@@ -10,6 +10,7 @@ from pytgcalls import filters as fl
 from pytgcalls.types import AudioQuality, MediaStream
 
 from . import config
+from . import downloader
 from .downloader import Track, fmt_duration
 
 try:
@@ -49,7 +50,7 @@ class Player:
         return q[0] if q else None
 
     def files_in_use(self) -> set[str]:
-        return {t.path for q in self.queues.values() for t in q}
+        return {t.path for q in self.queues.values() for t in q if t.path}
 
     async def ensure_assistant(self, chat_id: int) -> None:
         """Pastikan akun assistant ada di grup; kalau belum, join lewat link undangan bot."""
@@ -106,6 +107,12 @@ class Player:
         return self.video_chats(exclude=chat_id) < config.MAX_VIDEO_CHATS
 
     async def _play(self, chat_id: int, track: Track) -> None:
+        if not track.path and track.query:
+            # lagu playlist: baru diunduh saat gilirannya tiba
+            fetched = await downloader.fetch(track.query, video=track.video)
+            track.path = fetched.path
+            track.duration = fetched.duration or track.duration
+            track.url = fetched.url
         if track.video:
             kwargs = {"audio_parameters": AudioQuality.HIGH}
             vp = self._video_params()

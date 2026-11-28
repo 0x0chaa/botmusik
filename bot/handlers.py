@@ -7,7 +7,7 @@ from pyrogram.enums import ChatMemberStatus
 from pyrogram.errors import FloodWait
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from . import config, downloader
+from . import config, downloader, spotify
 from .downloader import DownloadError, Track, fmt_duration
 from .player import Player, VoiceChatError
 
@@ -87,7 +87,12 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(m.reply, "Ketik judul atau link. Contoh: `/song noah separuh aku`")
         status = await _safe(m.reply, "🔎 Mencari lagu...")
         try:
+            if spotify.is_spotify(query):
+                _, items = await asyncio.to_thread(spotify.resolve, query, 1)
+                query = items[0]["query"]
             track = await downloader.fetch(query, as_mp3=True)
+        except spotify.SpotifyError as e:
+            return await _safe(status.edit, f"❌ {e}")
         except DownloadError as e:
             return await _safe(status.edit, f"❌ {e}")
         except Exception:
@@ -134,6 +139,8 @@ def register(bot: Client, player: Player | None) -> None:
             )
 
         status = await _safe(m.reply, "🔎 Menyiapkan video..." if video else "🔎 Menyiapkan lagu...")
+        if not media and spotify.is_spotify(query):
+            return await _play_spotify(m, status, query, video)
         try:
             await player.ensure_assistant(chat_id)
             if media:
@@ -160,6 +167,58 @@ def register(bot: Client, player: Player | None) -> None:
         else:
             text = f"➕ **Masuk antrean #{pos}:** {icon} {track.title} ({fmt_duration(track.duration)})"
         await _safe(status.edit, text, reply_markup=CONTROLS, disable_web_page_preview=True)
+
+    async def _play_spotify(m: Message, status: Message, url: str, video: bool):
+        chat_id = m.chat.id
+        requester = _name(m.from_user)
+        requester_id = m.from_user.id if m.from_user else 0
+        try:
+            await player.ensure_assistant(chat_id)
+            name, items = await asyncio.to_thread(spotify.resolve, url, config.MAX_PLAYLIST)
+        except (spotify.SpotifyError, VoiceChatError) as e:
+            return await _safe(status.edit, f"❌ {e}")
+        except Exception:
+            log.exception("spotify error")
+            return await _safe(status.edit, "❌ Gagal membaca link Spotify.")
+
+        await _safe(status.edit, f"🎧 Spotify: **{name}** ({len(items)} lagu). Mencari di YouTube...")
+        # lagu pertama diunduh sekarang (cari yang berhasil), sisanya diunduh saat gilirannya
+        first_pos = None
+        rest = items
+        for i, it in enumerate(items):
+            try:
+                track = await downloader.fetch(it["query"], video=video)
+            except DownloadError:
+                continue
+            track.requested_by, track.requester_id = requester, requester_id
+            try:
+                first_pos = await player.enqueue(chat_id, track)
+            except VoiceChatError as e:
+                return await _safe(status.edit, f"❌ {e}")
+            except Exception:
+                log.exception("spotify play error")
+                return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar.")
+            rest = items[i + 1:]
+            first = track
+            break
+        if first_pos is None:
+            return await _safe(status.edit, "❌ Tidak ada lagu dari Spotify yang ketemu di YouTube.")
+
+        for it in rest:
+            lazy = Track(
+                title=it["title"], duration=it["duration"], path="", query=it["query"],
+                video=video, requested_by=requester, requester_id=requester_id,
+            )
+            await player.enqueue(chat_id, lazy)
+
+        icon = "🎬" if video else "▶️"
+        head = (
+            f"{icon} **Sekarang diputar:** {first.title}"
+            if first_pos == 0
+            else f"➕ **Masuk antrean #{first_pos}:** {first.title}"
+        )
+        extra = f"\n📃 +{len(rest)} lagu lagi dari **{name}** masuk antrean" if rest else ""
+        await _safe(status.edit, head + extra + f"\nDiminta oleh: {requester}", reply_markup=CONTROLS)
 
     @bot.on_message(filters.command(["play", "p"]) & filters.group)
     async def play(client: Client, m: Message):

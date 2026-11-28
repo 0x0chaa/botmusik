@@ -14,6 +14,7 @@ SESSION_STRING = os.environ.get("SESSION_STRING", "").strip()
 OWNER_ID = _int("OWNER_ID", 0)
 MAX_DURATION = _int("MAX_DURATION_MIN", 120) * 60  # batas audio (2 jam), 0 = tanpa batas
 CACHE_HOURS = _int("CACHE_HOURS", 6)
+MAX_PLAYLIST = _int("MAX_PLAYLIST", 25)  # maksimal lagu yang diambil dari 1 playlist/album
 
 # Video (/vplay)
 VIDEO_QUALITY = _int("VIDEO_QUALITY", 480)  # 360 / 480 / 720 / 1080

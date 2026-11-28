@@ -30,6 +30,7 @@ class Track:
     requested_by: str = ""
     requester_id: int = 0
     video: bool = False
+    query: str = ""  # diisi kalau lagu baru diunduh saat gilirannya (playlist)
     added: float = field(default_factory=time.time)
 
 
