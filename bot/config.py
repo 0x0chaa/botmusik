@@ -12,12 +12,13 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 SESSION_STRING = os.environ.get("SESSION_STRING", "").strip()
 
 OWNER_ID = _int("OWNER_ID", 0)
-MAX_DURATION = _int("MAX_DURATION_MIN", 60) * 60  # 0 = tanpa batas
+MAX_DURATION = _int("MAX_DURATION_MIN", 0) * 60  # batas audio, 0 = tanpa batas
 CACHE_HOURS = _int("CACHE_HOURS", 6)
 
 # Video (/vplay)
 VIDEO_QUALITY = _int("VIDEO_QUALITY", 480)  # 360 / 480 / 720 / 1080
-MAX_VIDEO_CHATS = _int("MAX_VIDEO_CHATS", 4)  # grup yang boleh streaming video bersamaan
+MAX_VIDEO_CHATS = _int("MAX_VIDEO_CHATS", 4)
+MAX_VIDEO_DURATION = _int("MAX_VIDEO_DURATION_MIN", 90) * 60  # batas video, 0 = tanpa batas  # grup yang boleh streaming video bersamaan
 
 DATA_DIR = os.environ.get("DATA_DIR", "/app/data")
 DOWNLOAD_DIR = os.path.join(DATA_DIR, "downloads")

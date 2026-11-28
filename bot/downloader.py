@@ -170,8 +170,10 @@ async def fetch(query: str, as_mp3: bool = False, video: bool = False) -> Track:
     if info.get("is_live"):
         raise DownloadError("Siaran live tidak didukung.")
     duration = int(info.get("duration") or 0)
-    if config.MAX_DURATION and duration > config.MAX_DURATION:
-        raise DownloadError(f"Durasi maksimal {config.MAX_DURATION // 60} menit.")
+    limit = config.MAX_VIDEO_DURATION if video else config.MAX_DURATION
+    if limit and duration > limit:
+        jenis = "video" if video else "lagu"
+        raise DownloadError(f"Durasi {jenis} maksimal {limit // 60} menit.")
 
     key = _key(info) + (f"_v{config.VIDEO_QUALITY}" if video else "")
     lock = _locks.setdefault(key, asyncio.Lock())
