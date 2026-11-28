@@ -20,7 +20,7 @@ HELP = (
     "**Voice chat grup**\n"
     "`/play <judul / link>` — audio, atau balas file audio dengan /play\n"
     "`/vplay <judul / link>` — video, atau balas file video dengan /vplay\n"
-    "`/pause` `/resume` `/skip` `/stop` `/queue`\n\n"
+    "`/pause` `/resume` `/skip` `/end` `/queue`\n\n"
     "Contoh: `/song tulus hati-hati di jalan`"
 )
 
@@ -110,7 +110,7 @@ def register(bot: Client, player: Player | None) -> None:
 
     # ---------------- voice chat ----------------
     if player is None:
-        @bot.on_message(filters.command(["play", "p", "vplay", "vp", "pause", "resume", "skip", "stop", "queue"]))
+        @bot.on_message(filters.command(["play", "p", "vplay", "vp", "pause", "resume", "skip", "end", "queue"]))
         async def no_vc(_, m: Message):
             await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi). Pakai /song dulu.")
         return
@@ -186,11 +186,12 @@ def register(bot: Client, player: Player | None) -> None:
             return "⏹ Dihentikan & antrean dikosongkan."
         return ""
 
-    @bot.on_message(filters.command(["pause", "resume", "skip", "stop"]) & filters.group)
+    @bot.on_message(filters.command(["pause", "resume", "skip", "end"]) & filters.group)
     async def control_cmd(client: Client, m: Message):
         uid = m.from_user.id if m.from_user else 0
         try:
-            text = await _control(client, m.chat.id, uid, m.command[0].lower())
+            action = m.command[0].lower()
+            text = await _control(client, m.chat.id, uid, "stop" if action == "end" else action)
         except Exception:
             log.exception("control error")
             text = "❌ Gagal. Coba lagi."
