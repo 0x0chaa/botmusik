@@ -2,7 +2,8 @@
 
 Fitur:
 - `/song <judul/link>`: kirim lagu sebagai MP3 (chat pribadi dan grup)
-- `/play <judul/link>`: putar di voice chat grup, dengan antrean per grup
+- `/play <judul/link>`: putar audio di voice chat grup, dengan antrean per grup
+- `/vplay <judul/link>`: putar video di video chat grup (kualitas diatur lewat `VIDEO_QUALITY`)
 - `/pause` `/resume` `/skip` `/stop` `/queue`, plus tombol kontrol
 - Cache lagu, file lama dihapus otomatis, yt-dlp ter-update tiap restart, auto-restart lewat Docker
 
@@ -36,6 +37,14 @@ docker compose logs -f     # lihat log, keluar dengan Ctrl+C
 ## Supaya bisa memutar di voice chat grup
 - Tambahkan bot ke grup dan jadikan **admin** dengan izin **Undang pengguna**. Akun assistant akan otomatis masuk grup.
 - **Mulai voice chat** di grup, atau jadikan akun assistant admin dengan izin **Kelola obrolan suara**.
+
+## Pengaturan video
+Tambahkan ke `.env` (opsional):
+```
+VIDEO_QUALITY=480      # 360 / 480 / 720 / 1080
+MAX_VIDEO_CHATS=4      # grup yang boleh streaming video bersamaan
+```
+Untuk 4 CPU, 480p–720p di sekitar 4 grup masih aman. Setelah mengubah `.env`, jalankan `docker compose up -d`.
 
 ## Kalau muncul error "YouTube memblokir server"
 IP VPS kadang diblokir YouTube. Solusinya:

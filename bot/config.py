@@ -15,6 +15,10 @@ OWNER_ID = _int("OWNER_ID", 0)
 MAX_DURATION = _int("MAX_DURATION_MIN", 60) * 60  # 0 = tanpa batas
 CACHE_HOURS = _int("CACHE_HOURS", 6)
 
+# Video (/vplay)
+VIDEO_QUALITY = _int("VIDEO_QUALITY", 480)  # 360 / 480 / 720 / 1080
+MAX_VIDEO_CHATS = _int("MAX_VIDEO_CHATS", 4)  # grup yang boleh streaming video bersamaan
+
 DATA_DIR = os.environ.get("DATA_DIR", "/app/data")
 DOWNLOAD_DIR = os.path.join(DATA_DIR, "downloads")
 COOKIES_FILE = os.path.join(DATA_DIR, "cookies.txt")

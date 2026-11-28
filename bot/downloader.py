@@ -29,6 +29,7 @@ class Track:
     uploader: str = ""
     requested_by: str = ""
     requester_id: int = 0
+    video: bool = False
     added: float = field(default_factory=time.time)
 
 
@@ -113,12 +114,28 @@ def _source_url(info: dict) -> str:
     return url
 
 
-def _download(info: dict, as_mp3: bool) -> str:
+def _video_format() -> str:
+    q = config.VIDEO_QUALITY
+    return (
+        f"bestvideo[height<={q}][ext=mp4]+bestaudio[ext=m4a]/"
+        f"bestvideo[height<={q}]+bestaudio/"
+        f"best[height<={q}]/best"
+    )
+
+
+def _download(info: dict, as_mp3: bool, video: bool = False) -> str:
     url = _source_url(info)
     last_err: Exception | None = None
     for clients in _CLIENT_FALLBACKS:
         opts = _opts()
-        opts["format"] = "bestaudio[ext=m4a]/bestaudio/best"
+        if video:
+            opts["format"] = _video_format()
+            opts["merge_output_format"] = "mp4"
+            opts["outtmpl"] = os.path.join(
+                config.DOWNLOAD_DIR, f"%(extractor)s_%(id)s_v{config.VIDEO_QUALITY}.%(ext)s"
+            )
+        else:
+            opts["format"] = "bestaudio[ext=m4a]/bestaudio/best"
         if clients:
             opts["extractor_args"] = {"youtube": {"player_client": clients}}
         if as_mp3:
@@ -148,7 +165,7 @@ def _download(info: dict, as_mp3: bool) -> str:
     raise _friendly(last_err or Exception("unknown"))
 
 
-async def fetch(query: str, as_mp3: bool = False) -> Track:
+async def fetch(query: str, as_mp3: bool = False, video: bool = False) -> Track:
     info = await asyncio.to_thread(_extract, query)
     if info.get("is_live"):
         raise DownloadError("Siaran live tidak didukung.")
@@ -156,10 +173,10 @@ async def fetch(query: str, as_mp3: bool = False) -> Track:
     if config.MAX_DURATION and duration > config.MAX_DURATION:
         raise DownloadError(f"Durasi maksimal {config.MAX_DURATION // 60} menit.")
 
-    key = _key(info)
+    key = _key(info) + (f"_v{config.VIDEO_QUALITY}" if video else "")
     lock = _locks.setdefault(key, asyncio.Lock())
     async with lock:
-        path = _cached(key, as_mp3) or await asyncio.to_thread(_download, info, as_mp3)
+        path = _cached(key, as_mp3) or await asyncio.to_thread(_download, info, as_mp3, video)
 
     return Track(
         title=info.get("title") or "Tanpa judul",
@@ -167,6 +184,7 @@ async def fetch(query: str, as_mp3: bool = False) -> Track:
         path=path,
         url=_source_url(info),
         uploader=info.get("uploader") or info.get("channel") or "",
+        video=video,
     )
 
 

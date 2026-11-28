@@ -9,7 +9,13 @@ from pytgcalls import PyTgCalls
 from pytgcalls import filters as fl
 from pytgcalls.types import AudioQuality, MediaStream
 
+from . import config
 from .downloader import Track, fmt_duration
+
+try:
+    from pytgcalls.types import VideoQuality
+except ImportError:  # versi lama
+    VideoQuality = None
 
 log = logging.getLogger(__name__)
 
@@ -70,12 +76,48 @@ class Player:
         self.joined.add(chat_id)
 
     # ---------- kontrol ----------
-    async def _play(self, chat_id: int, track: Track) -> None:
-        stream = MediaStream(
-            track.path,
-            audio_parameters=AudioQuality.HIGH,
-            video_flags=MediaStream.Flags.IGNORE,
+    @staticmethod
+    def _video_params():
+        if VideoQuality is None:
+            return None
+        names = {
+            360: ["SD_360p"],
+            480: ["SD_480p"],
+            720: ["HD_720p"],
+            1080: ["FHD_1080p"],
+        }.get(config.VIDEO_QUALITY, ["SD_480p"])
+        for name in names + ["SD_480p"]:
+            if hasattr(VideoQuality, name):
+                return getattr(VideoQuality, name)
+        return None
+
+    def video_chats(self, exclude: int | None = None) -> int:
+        """Jumlah grup yang sedang/akan streaming video."""
+        return sum(
+            1 for cid, q in self.queues.items() if cid != exclude and any(t.video for t in q)
         )
+
+    def video_slot_free(self, chat_id: int) -> bool:
+        if not config.MAX_VIDEO_CHATS:
+            return True
+        q = self.queues.get(chat_id) or []
+        if any(t.video for t in q):
+            return True
+        return self.video_chats(exclude=chat_id) < config.MAX_VIDEO_CHATS
+
+    async def _play(self, chat_id: int, track: Track) -> None:
+        if track.video:
+            kwargs = {"audio_parameters": AudioQuality.HIGH}
+            vp = self._video_params()
+            if vp is not None:
+                kwargs["video_parameters"] = vp
+            stream = MediaStream(track.path, **kwargs)
+        else:
+            stream = MediaStream(
+                track.path,
+                audio_parameters=AudioQuality.HIGH,
+                video_flags=MediaStream.Flags.IGNORE,
+            )
         try:
             await self.calls.play(chat_id, stream)
         except Exception as e:
@@ -155,7 +197,7 @@ class Player:
         chat_id = update.chat_id
         nxt = await self._advance(chat_id)
         text = (
-            f"▶️ **Sekarang diputar:** {nxt.title} ({fmt_duration(nxt.duration)})\n"
+            f"{'🎬' if nxt.video else '▶️'} **Sekarang diputar:** {nxt.title} ({fmt_duration(nxt.duration)})\n"
             f"Diminta oleh: {nxt.requested_by}"
             if nxt
             else "✅ Antrean habis, keluar dari voice chat."

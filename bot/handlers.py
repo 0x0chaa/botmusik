@@ -18,7 +18,8 @@ HELP = (
     "**Kirim lagu (MP3)** — bisa di chat pribadi & grup\n"
     "`/song <judul / link>`\n\n"
     "**Voice chat grup**\n"
-    "`/play <judul / link>` atau balas file audio dengan /play\n"
+    "`/play <judul / link>` — audio, atau balas file audio dengan /play\n"
+    "`/vplay <judul / link>` — video, atau balas file video dengan /vplay\n"
     "`/pause` `/resume` `/skip` `/stop` `/queue`\n\n"
     "Contoh: `/song tulus hati-hati di jalan`"
 )
@@ -109,29 +110,38 @@ def register(bot: Client, player: Player | None) -> None:
 
     # ---------------- voice chat ----------------
     if player is None:
-        @bot.on_message(filters.command(["play", "p", "pause", "resume", "skip", "stop", "queue"]))
+        @bot.on_message(filters.command(["play", "p", "vplay", "vp", "pause", "resume", "skip", "stop", "queue"]))
         async def no_vc(_, m: Message):
             await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi). Pakai /song dulu.")
         return
 
-    @bot.on_message(filters.command(["play", "p"]) & filters.group)
-    async def play(client: Client, m: Message):
+    async def _start_play(client: Client, m: Message, video: bool):
         chat_id = m.chat.id
         reply = m.reply_to_message
-        media = reply and (reply.audio or reply.voice or reply.document)
+        if video:
+            media = reply and (reply.video or reply.document)
+        else:
+            media = reply and (reply.audio or reply.voice or reply.document)
         query = _query(m)
+        cmd = "/vplay" if video else "/play"
         if not media and not query:
-            return await _safe(m.reply, "Ketik judul/link, atau balas file audio. Contoh: `/play dewa 19 kangen`")
+            return await _safe(m.reply, f"Ketik judul/link, atau balas file {'video' if video else 'audio'}. Contoh: `{cmd} dewa 19 kangen`")
+        if video and not player.video_slot_free(chat_id):
+            return await _safe(
+                m.reply,
+                f"⏳ Server sedang streaming video di {config.MAX_VIDEO_CHATS} grup lain. "
+                "Coba lagi nanti, atau pakai /play untuk audio saja.",
+            )
 
-        status = await _safe(m.reply, "🔎 Menyiapkan lagu...")
+        status = await _safe(m.reply, "🔎 Menyiapkan video..." if video else "🔎 Menyiapkan lagu...")
         try:
             await player.ensure_assistant(chat_id)
             if media:
                 path = await client.download_media(reply, file_name=config.DOWNLOAD_DIR + "/")
-                title = getattr(media, "title", None) or getattr(media, "file_name", None) or "Audio Telegram"
-                track = Track(title=title, duration=getattr(media, "duration", 0) or 0, path=path)
+                title = getattr(media, "title", None) or getattr(media, "file_name", None) or ("Video Telegram" if video else "Audio Telegram")
+                track = Track(title=title, duration=getattr(media, "duration", 0) or 0, path=path, video=video)
             else:
-                track = await downloader.fetch(query)
+                track = await downloader.fetch(query, video=video)
             track.requested_by = _name(m.from_user)
             track.requester_id = m.from_user.id if m.from_user else 0
             pos = await player.enqueue(chat_id, track)
@@ -141,14 +151,23 @@ def register(bot: Client, player: Player | None) -> None:
             log.exception("play error")
             return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar.")
 
+        icon = "🎬" if video else "▶️"
         if pos == 0:
             text = (
-                f"▶️ **Sekarang diputar:** {track.title}\n"
+                f"{icon} **Sekarang diputar:** {track.title}\n"
                 f"⏱ {fmt_duration(track.duration)} • Diminta oleh: {track.requested_by}"
             )
         else:
-            text = f"➕ **Masuk antrean #{pos}:** {track.title} ({fmt_duration(track.duration)})"
+            text = f"➕ **Masuk antrean #{pos}:** {icon} {track.title} ({fmt_duration(track.duration)})"
         await _safe(status.edit, text, reply_markup=CONTROLS, disable_web_page_preview=True)
+
+    @bot.on_message(filters.command(["play", "p"]) & filters.group)
+    async def play(client: Client, m: Message):
+        await _start_play(client, m, video=False)
+
+    @bot.on_message(filters.command(["vplay", "vp"]) & filters.group)
+    async def vplay(client: Client, m: Message):
+        await _start_play(client, m, video=True)
 
     async def _control(client: Client, chat_id: int, user_id: int, action: str) -> str:
         if not player.now(chat_id):
@@ -191,8 +210,11 @@ def register(bot: Client, player: Player | None) -> None:
         q = player.queues.get(m.chat.id) or []
         if not q:
             return await _safe(m.reply, "Antrean kosong.")
-        lines = [f"▶️ **{q[0].title}** ({fmt_duration(q[0].duration)})"]
-        lines += [f"{i}. {t.title} ({fmt_duration(t.duration)})" for i, t in enumerate(q[1:16], 1)]
+        lines = [f"{'🎬' if q[0].video else '▶️'} **{q[0].title}** ({fmt_duration(q[0].duration)})"]
+        lines += [
+            f"{i}. {'🎬 ' if t.video else ''}{t.title} ({fmt_duration(t.duration)})"
+            for i, t in enumerate(q[1:16], 1)
+        ]
         if len(q) > 16:
             lines.append(f"...dan {len(q) - 16} lagu lagi")
         await _safe(m.reply, "\n".join(lines), disable_web_page_preview=True)
