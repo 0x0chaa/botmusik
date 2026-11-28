@@ -30,6 +30,8 @@ CONTROLS = InlineKeyboardMarkup(
         InlineKeyboardButton("▶️", callback_data="resume"),
         InlineKeyboardButton("⏭", callback_data="skip"),
         InlineKeyboardButton("⏹", callback_data="stop"),
+    ], [
+        InlineKeyboardButton("✖️ Close", callback_data="close"),
     ]]
 )
 
@@ -264,6 +266,20 @@ def register(bot: Client, player: Player | None) -> None:
             log.exception("button error")
             text = "Gagal. Coba lagi."
         await _safe(cq.answer, text[:190], show_alert=False)
+
+    @bot.on_callback_query(filters.regex(r"^close$"))
+    async def close_btn(client: Client, cq: CallbackQuery):
+        chat_id = cq.message.chat.id
+        if not await _can_control(client, chat_id, cq.from_user.id, player):
+            return await _safe(cq.answer, "Hanya admin atau yang request lagu ini yang bisa menutup.", show_alert=False)
+        try:
+            await cq.message.delete()
+        except Exception:
+            try:
+                await cq.message.edit_reply_markup(None)
+            except Exception:
+                pass
+        await _safe(cq.answer)
 
     @bot.on_message(filters.command(["queue", "q"]) & filters.group)
     async def queue(_, m: Message):
