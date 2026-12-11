@@ -9,7 +9,7 @@ from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMa
 from . import config
 
 STARTED = time.time()
-PHOTO = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "lyra.png")
+PHOTO = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "lyra.jpg")
 
 BACK = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Kembali", callback_data="m:home")]])
 
