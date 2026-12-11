@@ -36,6 +36,47 @@ CONTROLS = InlineKeyboardMarkup(
 )
 
 
+STYLED_CONTROLS = {
+    "inline_keyboard": [
+        [
+            {"text": "▶️", "callback_data": "resume", "style": "success"},
+            {"text": "⏩️", "callback_data": "skip", "style": "primary"},
+            {"text": "⏸️", "callback_data": "pause"},
+            {"text": "⏹️", "callback_data": "stop", "style": "danger"},
+        ],
+        [{"text": "CLOSE", "callback_data": "close"}],
+    ]
+}
+
+
+def _bot_api_style(chat_id: int, message_id: int) -> None:
+    """Ganti tombol kontrol jadi berwarna lewat Bot API resmi (Pyrofork belum mendukung warna)."""
+    import json
+    import urllib.request
+
+    body = json.dumps({
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "reply_markup": STYLED_CONTROLS,
+    }).encode()
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{config.BOT_TOKEN}/editMessageReplyMarkup",
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        resp.read()
+
+
+async def _style_controls(msg) -> None:
+    if not msg or not config.COLOR_BUTTONS:
+        return
+    try:
+        await asyncio.to_thread(_bot_api_style, msg.chat.id, msg.id)
+    except Exception as e:
+        log.debug("Tombol berwarna gagal (tetap pakai tombol biasa): %s", e)
+
+
 def _query(m: Message) -> str:
     parts = (m.text or "").split(None, 1)
     return parts[1].strip() if len(parts) > 1 else ""
@@ -177,6 +218,7 @@ def register(bot: Client, player: Player | None) -> None:
         else:
             text = f"➕ **Masuk antrean #{pos}:** {icon} {track.title} ({fmt_duration(track.duration)})"
         await _safe(status.edit, text, reply_markup=CONTROLS, disable_web_page_preview=True)
+        await _style_controls(status)
 
     async def _play_spotify(m: Message, status: Message, url: str, video: bool):
         chat_id = m.chat.id
@@ -229,6 +271,7 @@ def register(bot: Client, player: Player | None) -> None:
         )
         extra = f"\n📃 +{len(rest)} lagu lagi dari **{name}** masuk antrean" if rest else ""
         await _safe(status.edit, head + extra + f"\nDiminta oleh: {requester}", reply_markup=CONTROLS)
+        await _style_controls(status)
 
     @bot.on_message(filters.command(["play", "p"]) & filters.group)
     async def play(client: Client, m: Message):
