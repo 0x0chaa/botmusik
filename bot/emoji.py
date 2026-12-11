@@ -20,6 +20,8 @@ DEFAULTS = {
     "cari": "🔎",
     "close": "❎️",
     "stop": "⏹",
+    "skip": "⏭",
+    "jeda": "⏸",
     "selesai": "✅",
     "gagal": "❌",
     "musik": "🎵",
