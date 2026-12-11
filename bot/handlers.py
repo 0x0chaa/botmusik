@@ -31,7 +31,7 @@ CONTROLS = InlineKeyboardMarkup(
         InlineKeyboardButton("⏸️", callback_data="pause"),
         InlineKeyboardButton("⏹️", callback_data="stop"),
     ], [
-        InlineKeyboardButton("❌ Close", callback_data="close"),
+        InlineKeyboardButton("CLOSE", callback_data="close"),
     ]]
 )
 
@@ -288,7 +288,7 @@ def register(bot: Client, player: Player | None) -> None:
         chat_id = cq.message.chat.id
         if not await _can_control(client, chat_id, cq.from_user.id, player):
             return await _safe(cq.answer, "Hanya admin atau yang request lagu ini yang bisa menutup.", show_alert=False)
-        text = f"❌ **Close by:** {_name(cq.from_user)}"
+        text = f"❎️ **Close by :** {_name(cq.from_user)}"
         try:
             await cq.message.edit_text(text, reply_markup=None)
         except Exception:
