@@ -159,7 +159,7 @@ def register(bot: Client, player: Player | None) -> None:
         query = _query(m)
         if not query:
             return await _safe(m.reply, "Ketik judul atau link, contoh: `/song noah separuh aku`")
-        status = await _safe(m.reply, "🔎 Mencari lagu...")
+        status = await _safe(m.reply, "Mencari lagu... 🔎")
         await _delete_cmd(m)
         try:
             if spotify.is_spotify(query):
@@ -213,7 +213,7 @@ def register(bot: Client, player: Player | None) -> None:
                 "Coba lagi nanti, atau pakai /play untuk audio saja",
             )
 
-        status = await _safe(m.reply, "🔎 Menyiapkan video..." if video else "🔎 Menyiapkan lagu...")
+        status = await _safe(m.reply, "Menyiapkan video... 🔎" if video else "Menyiapkan lagu... 🔎")
         await _delete_cmd(m)
         if not media and spotify.is_spotify(query):
             return await _play_spotify(m, status, query, video)
@@ -323,7 +323,7 @@ def register(bot: Client, player: Player | None) -> None:
             return f"⏭ Dilewati, sekarang: {nxt.title}" if nxt else "⏭ Dilewati, antrean habis"
         if action == "stop":
             await player.stop(chat_id)
-            return "⏹ Dihentikan & antrean dikosongkan"
+            return "Dihentikan & antrean dikosongkan ⏹"
         return ""
 
     @bot.on_message(filters.command(["pause", "resume", "skip", "end"]) & filters.group)
