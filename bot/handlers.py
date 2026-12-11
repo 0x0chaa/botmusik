@@ -276,19 +276,25 @@ def register(bot: Client, player: Player | None) -> None:
             text = "Gagal. Coba lagi."
         await _safe(cq.answer, text[:190], show_alert=False)
 
+    async def _delete_later(msg: Message, delay: int = 10) -> None:
+        await asyncio.sleep(delay)
+        try:
+            await msg.delete()
+        except Exception:
+            pass
+
     @bot.on_callback_query(filters.regex(r"^close$"))
     async def close_btn(client: Client, cq: CallbackQuery):
         chat_id = cq.message.chat.id
         if not await _can_control(client, chat_id, cq.from_user.id, player):
             return await _safe(cq.answer, "Hanya admin atau yang request lagu ini yang bisa menutup.", show_alert=False)
+        text = f"❌ **Close by:** {_name(cq.from_user)}"
         try:
-            await cq.message.delete()
+            await cq.message.edit_text(text, reply_markup=None)
         except Exception:
-            try:
-                await cq.message.edit_reply_markup(None)
-            except Exception:
-                pass
+            pass
         await _safe(cq.answer)
+        asyncio.create_task(_delete_later(cq.message, 10))
 
     @bot.on_message(filters.command(["refresh", "reload"]) & filters.group)
     async def refresh_cmd(client: Client, m: Message):
