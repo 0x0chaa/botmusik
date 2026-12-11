@@ -8,7 +8,7 @@ from pyrogram.enums import ChatMemberStatus
 from pyrogram.errors import FloodWait
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from . import config, downloader, spotify
+from . import config, downloader, emoji, spotify
 from .downloader import DownloadError, Track, fmt_duration
 from .player import Player, VoiceChatError
 
@@ -56,6 +56,7 @@ def _md_to_html(text: str) -> str:
 
     t = _html.escape(text, quote=False)
     t = re.sub(r"\[([^\]]+)\]\((tg://user\?id=\d+)\)", r'<a href="\2">\1</a>', t)
+    t = re.sub(r'&lt;emoji id="(\d+)"&gt;(.*?)&lt;/emoji&gt;', r'<tg-emoji emoji-id="\1">\2</tg-emoji>', t)
     t = re.sub(r'&lt;a href="(tg://user\?id=\d+)"&gt;(.*?)&lt;/a&gt;', r'<a href="\1">\2</a>', t)
     t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t, flags=re.S)
     return t
@@ -69,7 +70,7 @@ def _bot_api_edit(chat_id: int, message_id: int, text: str) -> None:
     body = json.dumps({
         "chat_id": chat_id,
         "message_id": message_id,
-        "text": _md_to_html(text),
+        "text": _md_to_html(emoji.apply(text)),
         "parse_mode": "HTML",
         "link_preview_options": {"is_disabled": True},
         "reply_markup": STYLED_CONTROLS,
@@ -109,6 +110,9 @@ def _name(user) -> str:
 
 async def _safe(coro_fn, *args, **kwargs):
     """Jalankan aksi Telegram, tunggu otomatis kalau kena FloodWait."""
+    # pasang emoji premium (kecuali notifikasi tombol, yang tidak mendukungnya)
+    if args and isinstance(args[0], str) and getattr(coro_fn, "__name__", "") != "answer":
+        args = (emoji.apply(args[0]),) + args[1:]
     for _ in range(3):
         try:
             return await coro_fn(*args, **kwargs)
@@ -331,7 +335,7 @@ def register(bot: Client, player: Player | None) -> None:
             text = "❌ Gagal, coba lagi"
         sent = await _safe(m.reply, text)
         await _delete_cmd(m)
-        if sent and text.startswith("⏹"):
+        if sent and "Dihentikan" in text:
             asyncio.create_task(_delete_later(sent, 7))
 
     @bot.on_callback_query(filters.regex(r"^(pause|resume|skip|stop)$"))
@@ -357,7 +361,7 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(cq.answer, "Hanya admin atau yang request lagu ini yang bisa menutup", show_alert=False)
         text = f"❎️ **Close by :** {_name(cq.from_user)}"
         try:
-            await cq.message.edit_text(text, reply_markup=None)
+            await cq.message.edit_text(emoji.apply(text), reply_markup=None)
         except Exception:
             pass
         await _safe(cq.answer)

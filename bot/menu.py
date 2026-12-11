@@ -6,7 +6,7 @@ import time
 from pyrogram import Client, filters
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from . import config
+from . import config, emoji
 
 STARTED = time.time()
 PHOTO = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "lyra.jpg")
@@ -115,9 +115,9 @@ def _about_text(username: str) -> str:
 
 async def _edit(msg: Message, text: str, markup: InlineKeyboardMarkup) -> None:
     if msg.photo:
-        await msg.edit_caption(text, reply_markup=markup)
+        await msg.edit_caption(emoji.apply(text), reply_markup=markup)
     else:
-        await msg.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+        await msg.edit_text(emoji.apply(text), reply_markup=markup, disable_web_page_preview=True)
 
 
 def register(bot: Client, player) -> None:
@@ -128,10 +128,10 @@ def register(bot: Client, player) -> None:
         markup = _home_markup(me.username)
         if os.path.isfile(PHOTO):
             try:
-                return await m.reply_photo(PHOTO, caption=text, reply_markup=markup)
+                return await m.reply_photo(PHOTO, caption=emoji.apply(text), reply_markup=markup)
             except Exception:
                 pass
-        await m.reply(text, reply_markup=markup, disable_web_page_preview=True)
+        await m.reply(emoji.apply(text), reply_markup=markup, disable_web_page_preview=True)
 
     @bot.on_message(filters.command("help"))
     async def help_cmd(_, m: Message):

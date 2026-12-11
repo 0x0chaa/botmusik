@@ -4,7 +4,7 @@ import os
 
 from pyrogram import Client, idle
 
-from . import broadcast, chats, config, downloader, handlers, menu
+from . import broadcast, chats, config, downloader, emoji, handlers, menu
 
 logging.basicConfig(
     level=logging.INFO,
@@ -18,6 +18,7 @@ async def main() -> None:
     config.check()
     os.makedirs(config.DOWNLOAD_DIR, exist_ok=True)
     chats.load()
+    emoji.load()
 
     bot = Client(
         "bot",
@@ -58,6 +59,7 @@ async def main() -> None:
         log.warning("SESSION_STRING kosong: fitur voice chat nonaktif, /song tetap jalan")
 
     broadcast.register(bot)
+    broadcast.register_emoji(bot)
     menu.register(bot, player)
     handlers.register(bot, player)
     cleanup = asyncio.create_task(

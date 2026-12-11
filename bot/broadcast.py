@@ -6,7 +6,7 @@ from pyrogram import Client, filters
 from pyrogram.errors import FloodWait
 from pyrogram.types import Message
 
-from . import chats, config
+from . import chats, config, emoji
 
 log = logging.getLogger(__name__)
 
@@ -87,3 +87,53 @@ def register(bot: Client) -> None:
     async def count_groups(_, m: Message):
         if _is_owner(m):
             await m.reply(f"📋 Grup tercatat: {len(chats.all_chats())}")
+
+
+def _custom_emoji_ids(msg: Message) -> list[str]:
+    ids = []
+    if not msg:
+        return ids
+    for ent in (msg.entities or []) + (msg.caption_entities or []):
+        if "CUSTOM_EMOJI" in str(getattr(ent, "type", "")).upper() and getattr(ent, "custom_emoji_id", None):
+            ids.append(str(ent.custom_emoji_id))
+    return ids
+
+
+def register_emoji(bot: Client) -> None:
+    names = ", ".join(f"`{n}`" for n in emoji.DEFAULTS)
+
+    @bot.on_message(filters.command("setemoji") & filters.private)
+    async def set_emoji(_, m: Message):
+        if not _is_owner(m):
+            return
+        args = m.command[1:]
+        if not args or args[0].lower() not in emoji.DEFAULTS:
+            return await m.reply(
+                "Cara pakai:\n"
+                "`/setemoji nama` lalu tempel 1 emoji premium di pesan yang sama\n"
+                "atau balas pesan berisi emoji premium dengan `/setemoji nama`\n"
+                "Hapus: `/setemoji nama hapus`\n\n"
+                f"Nama yang bisa diatur: {names}\n"
+                "Lihat semua: /emoji"
+            )
+        name = args[0].lower()
+        if len(args) > 1 and args[1].lower() in ("hapus", "reset"):
+            emoji.set_id(name, None)
+            return await m.reply(f"Emoji `{name}` kembali ke emoji biasa {emoji.DEFAULTS[name]}")
+        ids = _custom_emoji_ids(m) or _custom_emoji_ids(m.reply_to_message)
+        if not ids:
+            return await m.reply("Emoji premium tidak ditemukan, tempel emoji premium (bukan emoji biasa)")
+        emoji.set_id(name, ids[0])
+        await m.reply(f"Emoji `{name}` diganti: {emoji.tag(name)}")
+
+    @bot.on_message(filters.command("emoji") & filters.private)
+    async def list_emoji(_, m: Message):
+        if not _is_owner(m):
+            return
+        aktif = emoji.current()
+        lines = ["**Emoji bot**"]
+        for name in emoji.DEFAULTS:
+            status = "premium" if name in aktif else "biasa"
+            lines.append(f"{emoji.tag(name)} `{name}` ({status})")
+        lines.append("\nGanti: `/setemoji nama` + emoji premium")
+        await m.reply("\n".join(lines))

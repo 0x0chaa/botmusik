@@ -10,7 +10,7 @@ from pytgcalls import PyTgCalls
 from pytgcalls import filters as fl
 from pytgcalls.types import AudioQuality, MediaStream
 
-from . import config
+from . import config, emoji
 from . import downloader
 from .downloader import Track, fmt_duration
 
@@ -232,7 +232,7 @@ class Player:
             if nxt else None
         )
         try:
-            sent = await self.bot.send_message(chat_id, text, reply_markup=markup)
+            sent = await self.bot.send_message(chat_id, emoji.apply(text), reply_markup=markup)
             if not nxt:
                 asyncio.create_task(self._delete_later(sent, 10))
         except FloodWait as e:
