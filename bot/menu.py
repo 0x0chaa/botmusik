@@ -25,16 +25,16 @@ HELP_TEXT = (
     "`/song <judul / link>` — kirim lagu sebagai MP3\n"
     "`/ping` — cek bot aktif\n\n"
     "**Link yang didukung:** YouTube, Spotify (lagu, album, playlist), SoundCloud, "
-    "dan file audio/video Telegram (balas file dengan /play atau /vplay)."
+    "dan file audio/video Telegram (balas file dengan /play atau /vplay)"
 )
 
 SETUP_TEXT = (
     "⚙️ **Pasang Lyra di grupmu**\n\n"
-    "1. Ketuk **➕ Tambahkan ke Grup** lalu pilih grup.\n"
-    "2. Jadikan Lyra **admin** dengan izin *Undang pengguna*.\n"
-    "3. Mulai **voice chat / video chat** di grup.\n"
-    "4. Ketik `/play judul lagu` — asisten Lyra akan masuk otomatis.\n\n"
-    "Tombol kontrol (pause, skip, stop) hanya bisa dipakai admin atau yang request lagu."
+    "1. Ketuk **➕ Tambahkan ke Grup** lalu pilih grup\n"
+    "2. Jadikan Lyra **admin** dengan izin *Undang pengguna*\n"
+    "3. Mulai **voice chat / video chat** di grup\n"
+    "4. Ketik `/play judul lagu` — asisten Lyra akan masuk otomatis\n\n"
+    "Tombol kontrol (pause, skip, stop) hanya bisa dipakai admin atau yang request lagu"
 )
 
 
@@ -51,7 +51,7 @@ def _home_text(user) -> str:
     return (
         f"🎵 Hai, {name}!\n\n"
         "**Lyra** memutar musik & video di **voice chat grup**, mengirim lagu sebagai **MP3**, "
-        "dan membaca link **YouTube** & **Spotify** — semua dalam satu bot.\n\n"
+        "dan membaca link **YouTube** & **Spotify** — semua dalam satu bot\n\n"
         "Pilih menu di bawah 👇"
     )
 
@@ -106,10 +106,10 @@ def _about_text(username: str) -> str:
     return (
         "ℹ️ **Tentang Lyra**\n\n"
         f"Bot: @{username}\n"
-        "Dibangun dengan Pyrogram, PyTgCalls, yt-dlp & FFmpeg.\n"
-        "Berjalan 24 jam di server sendiri.\n\n"
+        "Dibangun dengan Pyrogram, PyTgCalls, yt-dlp & FFmpeg\n"
+        "Berjalan 24 jam di server sendiri\n\n"
         f"Batas durasi: audio {config.MAX_DURATION // 60 or '∞'} menit, "
-        f"video {config.MAX_VIDEO_DURATION // 60 or '∞'} menit."
+        f"video {config.MAX_VIDEO_DURATION // 60 or '∞'} menit"
     )
 
 

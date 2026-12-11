@@ -30,7 +30,7 @@ def register(bot: Client) -> None:
     @bot.on_message(filters.command(["broadcast", "bc"]))
     async def broadcast(client: Client, m: Message):
         if not config.OWNER_ID:
-            return await m.reply("Isi OWNER_ID di .env dulu (cek ID kamu di @userinfobot).")
+            return await m.reply("Isi OWNER_ID di .env dulu (cek ID kamu di @userinfobot)")
         if not _is_owner(m):
             return
         parts = (m.text or "").split(None, 1)
@@ -45,7 +45,7 @@ def register(bot: Client) -> None:
 
         targets = chats.all_chats()
         if not targets:
-            return await m.reply("Belum ada grup yang tercatat.")
+            return await m.reply("Belum ada grup yang tercatat")
         status = await m.reply(f"📢 Mengirim ke {len(targets)} grup...")
 
         ok = fail = removed = 0

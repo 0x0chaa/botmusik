@@ -62,10 +62,10 @@ def _friendly(err: Exception) -> DownloadError:
     text = str(err)
     log.warning("yt-dlp error: %s", text)
     if "Sign in to confirm" in text or "not a bot" in text:
-        return DownloadError("YouTube memblokir server. Pasang cookies.txt (lihat README).")
+        return DownloadError("YouTube memblokir server. Pasang cookies.txt (lihat README)")
     if "Private video" in text or "unavailable" in text.lower():
-        return DownloadError("Video tidak tersedia / private.")
-    return DownloadError("Gagal mengambil lagu. Coba judul atau link lain.")
+        return DownloadError("Video tidak tersedia / private")
+    return DownloadError("Gagal mengambil lagu. Coba judul atau link lain")
 
 
 def _extract(query: str) -> dict:
@@ -80,10 +80,10 @@ def _extract(query: str) -> dict:
     if info and "entries" in info:
         entries = [e for e in info["entries"] if e]
         if not entries:
-            raise DownloadError("Lagu tidak ditemukan.")
+            raise DownloadError("Lagu tidak ditemukan")
         info = entries[0]
     if not info:
-        raise DownloadError("Lagu tidak ditemukan.")
+        raise DownloadError("Lagu tidak ditemukan")
     return info
 
 
@@ -154,7 +154,7 @@ def _download(info: dict, as_mp3: bool, video: bool = False) -> str:
                         path = os.path.splitext(path)[0] + ".mp3"
             if os.path.isfile(path):
                 return path
-            last_err = DownloadError("File hasil unduhan tidak ditemukan.")
+            last_err = DownloadError("File hasil unduhan tidak ditemukan")
         except yt_dlp.utils.DownloadError as e:
             last_err = e
             text = str(e)
@@ -169,12 +169,12 @@ def _download(info: dict, as_mp3: bool, video: bool = False) -> str:
 async def fetch(query: str, as_mp3: bool = False, video: bool = False) -> Track:
     info = await asyncio.to_thread(_extract, query)
     if info.get("is_live"):
-        raise DownloadError("Siaran live tidak didukung.")
+        raise DownloadError("Siaran live tidak didukung")
     duration = int(info.get("duration") or 0)
     limit = config.MAX_VIDEO_DURATION if video else config.MAX_DURATION
     if limit and duration > limit:
         jenis = "video" if video else "lagu"
-        raise DownloadError(f"Durasi {jenis} maksimal {limit // 60} menit.")
+        raise DownloadError(f"Durasi {jenis} maksimal {limit // 60} menit")
 
     key = _key(info) + (f"_v{config.VIDEO_QUALITY}" if video else "")
     lock = _locks.setdefault(key, asyncio.Lock())

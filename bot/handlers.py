@@ -145,7 +145,7 @@ def register(bot: Client, player: Player | None) -> None:
 
     @bot.on_message(filters.command("ping"))
     async def ping(_, m: Message):
-        await _safe(m.reply, "🏓 Pong! Bot aktif.")
+        await _safe(m.reply, "🏓 Pong! Bot aktif")
 
     # ---------------- /song : kirim MP3 ----------------
     @bot.on_message(filters.command(["song", "mp3"]))
@@ -166,7 +166,7 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(status.edit, f"❌ {e}")
         except Exception:
             log.exception("song error")
-            return await _safe(status.edit, "❌ Terjadi kesalahan. Coba lagi.")
+            return await _safe(status.edit, "❌ Terjadi kesalahan. Coba lagi")
         await _safe(status.edit, "📤 Mengirim...")
         try:
             await _safe(
@@ -180,13 +180,13 @@ def register(bot: Client, player: Player | None) -> None:
             await _safe(status.delete)
         except Exception:
             log.exception("kirim audio gagal")
-            await _safe(status.edit, "❌ Gagal mengirim file.")
+            await _safe(status.edit, "❌ Gagal mengirim file")
 
     # ---------------- voice chat ----------------
     if player is None:
         @bot.on_message(filters.command(["play", "p", "vplay", "vp", "pause", "resume", "skip", "end", "queue", "refresh"]))
         async def no_vc(_, m: Message):
-            await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi). Pakai /song dulu.")
+            await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi). Pakai /song dulu")
         return
 
     async def _start_play(client: Client, m: Message, video: bool):
@@ -204,7 +204,7 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(
                 m.reply,
                 f"⏳ Server sedang streaming video di {config.MAX_VIDEO_CHATS} grup lain. "
-                "Coba lagi nanti, atau pakai /play untuk audio saja.",
+                "Coba lagi nanti, atau pakai /play untuk audio saja",
             )
 
         status = await _safe(m.reply, "🔎 Menyiapkan video..." if video else "🔎 Menyiapkan lagu...")
@@ -226,7 +226,7 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(status.edit, f"❌ {e}")
         except Exception:
             log.exception("play error")
-            return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar.")
+            return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar")
 
         icon = "🎬" if video else "▶️"
         if pos == 0:
@@ -250,7 +250,7 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(status.edit, f"❌ {e}")
         except Exception:
             log.exception("spotify error")
-            return await _safe(status.edit, "❌ Gagal membaca link Spotify.")
+            return await _safe(status.edit, "❌ Gagal membaca link Spotify")
 
         await _safe(status.edit, f"🎧 Spotify: **{name}** ({len(items)} lagu). Mencari di YouTube...")
         # lagu pertama diunduh sekarang (cari yang berhasil), sisanya diunduh saat gilirannya
@@ -268,12 +268,12 @@ def register(bot: Client, player: Player | None) -> None:
                 return await _safe(status.edit, f"❌ {e}")
             except Exception:
                 log.exception("spotify play error")
-                return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar.")
+                return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar")
             rest = items[i + 1:]
             first = track
             break
         if first_pos is None:
-            return await _safe(status.edit, "❌ Tidak ada lagu dari Spotify yang ketemu di YouTube.")
+            return await _safe(status.edit, "❌ Tidak ada lagu dari Spotify yang ketemu di YouTube")
 
         for it in rest:
             lazy = Track(
@@ -305,19 +305,19 @@ def register(bot: Client, player: Player | None) -> None:
 
     async def _control(client: Client, chat_id: int, user_id: int, action: str) -> str:
         if not player.now(chat_id):
-            return "Tidak ada lagu yang diputar."
+            return "Tidak ada lagu yang diputar"
         if action != "queue" and not await _can_control(client, chat_id, user_id, player):
-            return "Hanya admin atau yang request lagu ini yang bisa mengatur."
+            return "Hanya admin atau yang request lagu ini yang bisa mengatur"
         if action == "pause":
-            return "⏸ Dijeda." if await player.pause(chat_id) else "Sudah dijeda."
+            return "⏸ Dijeda" if await player.pause(chat_id) else "Sudah dijeda"
         if action == "resume":
-            return "▶️ Dilanjutkan." if await player.resume(chat_id) else "Lagu tidak sedang dijeda."
+            return "▶️ Dilanjutkan" if await player.resume(chat_id) else "Lagu tidak sedang dijeda"
         if action == "skip":
             nxt = await player.skip(chat_id)
-            return f"⏭ Dilewati. Sekarang: {nxt.title}" if nxt else "⏭ Dilewati. Antrean habis."
+            return f"⏭ Dilewati. Sekarang: {nxt.title}" if nxt else "⏭ Dilewati. Antrean habis"
         if action == "stop":
             await player.stop(chat_id)
-            return "⏹ Dihentikan & antrean dikosongkan."
+            return "⏹ Dihentikan & antrean dikosongkan"
         return ""
 
     @bot.on_message(filters.command(["pause", "resume", "skip", "end"]) & filters.group)
@@ -328,7 +328,7 @@ def register(bot: Client, player: Player | None) -> None:
             text = await _control(client, m.chat.id, uid, "stop" if action == "end" else action)
         except Exception:
             log.exception("control error")
-            text = "❌ Gagal. Coba lagi."
+            text = "❌ Gagal. Coba lagi"
         sent = await _safe(m.reply, text)
         await _delete_cmd(m)
         if sent and text.startswith("⏹"):
@@ -340,7 +340,7 @@ def register(bot: Client, player: Player | None) -> None:
             text = await _control(client, cq.message.chat.id, cq.from_user.id, cq.data)
         except Exception:
             log.exception("button error")
-            text = "Gagal. Coba lagi."
+            text = "Gagal. Coba lagi"
         await _safe(cq.answer, text[:190], show_alert=False)
 
     async def _delete_later(msg: Message, delay: int = 10) -> None:
@@ -354,7 +354,7 @@ def register(bot: Client, player: Player | None) -> None:
     async def close_btn(client: Client, cq: CallbackQuery):
         chat_id = cq.message.chat.id
         if not await _can_control(client, chat_id, cq.from_user.id, player):
-            return await _safe(cq.answer, "Hanya admin atau yang request lagu ini yang bisa menutup.", show_alert=False)
+            return await _safe(cq.answer, "Hanya admin atau yang request lagu ini yang bisa menutup", show_alert=False)
         text = f"❎️ **Close by :** {_name(cq.from_user)}"
         try:
             await cq.message.edit_text(text, reply_markup=None)
@@ -376,7 +376,7 @@ def register(bot: Client, player: Player | None) -> None:
             except Exception:
                 pass
         if not is_admin:
-            await _safe(m.reply, "Hanya admin grup yang bisa memakai /refresh.")
+            await _safe(m.reply, "Hanya admin grup yang bisa memakai /refresh")
             return await _delete_cmd(m)
         status = await _safe(m.reply, "🔄 Me-refresh Lyra...")
         await _delete_cmd(m)
@@ -384,14 +384,14 @@ def register(bot: Client, player: Player | None) -> None:
             await player.refresh(m.chat.id)
             text = (
                 "✅ **Lyra sudah di-refresh.**\n"
-                "Antrean dikosongkan, asisten keluar dari voice chat, dan koneksi dicek ulang.\n"
-                "Silakan /play lagi."
+                "Antrean dikosongkan, asisten keluar dari voice chat, dan koneksi dicek ulang\n"
+                "Silakan /play lagi"
             )
         except VoiceChatError as e:
             text = f"⚠️ Antrean sudah dikosongkan, tapi: {e}"
         except Exception:
             log.exception("refresh error")
-            text = "⚠️ Antrean sudah dikosongkan, tapi pengecekan asisten gagal. Coba /play."
+            text = "⚠️ Antrean sudah dikosongkan, tapi pengecekan asisten gagal. Coba /play"
         await _safe(status.edit, text)
 
     PER_PAGE = 10
@@ -399,7 +399,7 @@ def register(bot: Client, player: Player | None) -> None:
     def _queue_page(chat_id: int, page: int):
         q = player.queues.get(chat_id) or []
         if not q:
-            return "Antrean kosong.", None
+            return "Antrean kosong", None
         waiting = q[1:]
         pages = max(1, (len(waiting) + PER_PAGE - 1) // PER_PAGE)
         page = max(0, min(page, pages - 1))
@@ -418,7 +418,7 @@ def register(bot: Client, player: Player | None) -> None:
                 for i, t in enumerate(chunk, 1)
             ]
         else:
-            lines.append("Tidak ada lagu lain di antrean.")
+            lines.append("Tidak ada lagu lain di antrean")
 
         buttons = []
         if page > 0:

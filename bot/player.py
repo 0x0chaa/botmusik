@@ -68,13 +68,13 @@ class Player:
         except Exception as e:
             raise VoiceChatError(
                 "Assistant belum ada di grup. Jadikan bot admin (izin *Undang pengguna*) "
-                "atau tambahkan akun assistant secara manual."
+                "atau tambahkan akun assistant secara manual"
             ) from e
         try:
             await self.assistant.join_chat(link)
         except Exception as e:
             if "USER_ALREADY_PARTICIPANT" not in str(e):
-                raise VoiceChatError("Akun assistant gagal masuk grup (mungkin dibanned).") from e
+                raise VoiceChatError("Akun assistant gagal masuk grup (mungkin dibanned)") from e
         self.joined.add(chat_id)
 
     # ---------- kontrol ----------
@@ -133,7 +133,7 @@ class Player:
             if "NoActive" in name or "GROUPCALL" in str(e).upper():
                 raise VoiceChatError(
                     "Voice chat belum aktif. Mulai voice chat dulu, atau jadikan akun assistant "
-                    "admin dengan izin *Kelola obrolan suara*."
+                    "admin dengan izin *Kelola obrolan suara*"
                 ) from e
             raise
         self.paused.discard(chat_id)
@@ -225,7 +225,7 @@ class Player:
             f"{'🎬' if nxt.video else '▶️'} **Sekarang diputar:** {nxt.title} ({fmt_duration(nxt.duration)})\n"
             f"Diminta oleh: {nxt.requested_by}"
             if nxt
-            else "✅ Antrean habis, keluar dari voice chat."
+            else "✅ Antrean habis, keluar dari voice chat"
         )
         markup = (
             InlineKeyboardMarkup([[InlineKeyboardButton("CLOSE", callback_data="close")]])
