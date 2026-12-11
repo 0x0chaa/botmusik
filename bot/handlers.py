@@ -57,6 +57,16 @@ async def _safe(coro_fn, *args, **kwargs):
     return None
 
 
+async def _delete_cmd(m: Message) -> None:
+    """Hapus pesan perintah pengguna di grup (bot harus admin dengan izin Hapus pesan)."""
+    if not config.DELETE_COMMANDS or m.chat.type.name == "PRIVATE":
+        return
+    try:
+        await m.delete()
+    except Exception:
+        pass  # bot bukan admin / tidak punya izin hapus pesan
+
+
 async def _can_control(client: Client, chat_id: int, user_id: int, player: Player) -> bool:
     current = player.now(chat_id)
     if current and current.requester_id == user_id:
@@ -84,6 +94,7 @@ def register(bot: Client, player: Player | None) -> None:
         if not query:
             return await _safe(m.reply, "Ketik judul atau link. Contoh: `/song noah separuh aku`")
         status = await _safe(m.reply, "🔎 Mencari lagu...")
+        await _delete_cmd(m)
         try:
             if spotify.is_spotify(query):
                 _, items = await asyncio.to_thread(spotify.resolve, query, 1)
@@ -137,6 +148,7 @@ def register(bot: Client, player: Player | None) -> None:
             )
 
         status = await _safe(m.reply, "🔎 Menyiapkan video..." if video else "🔎 Menyiapkan lagu...")
+        await _delete_cmd(m)
         if not media and spotify.is_spotify(query):
             return await _play_spotify(m, status, query, video)
         try:
@@ -253,6 +265,7 @@ def register(bot: Client, player: Player | None) -> None:
             log.exception("control error")
             text = "❌ Gagal. Coba lagi."
         await _safe(m.reply, text)
+        await _delete_cmd(m)
 
     @bot.on_callback_query(filters.regex(r"^(pause|resume|skip|stop)$"))
     async def control_btn(client: Client, cq: CallbackQuery):
@@ -281,7 +294,8 @@ def register(bot: Client, player: Player | None) -> None:
     async def queue(_, m: Message):
         q = player.queues.get(m.chat.id) or []
         if not q:
-            return await _safe(m.reply, "Antrean kosong.")
+            await _safe(m.reply, "Antrean kosong.")
+            return await _delete_cmd(m)
         lines = [f"{'🎬' if q[0].video else '▶️'} **{q[0].title}** ({fmt_duration(q[0].duration)})"]
         lines += [
             f"{i}. {'🎬 ' if t.video else ''}{t.title} ({fmt_duration(t.duration)})"
@@ -290,3 +304,4 @@ def register(bot: Client, player: Player | None) -> None:
         if len(q) > 16:
             lines.append(f"...dan {len(q) - 16} lagu lagi")
         await _safe(m.reply, "\n".join(lines), disable_web_page_preview=True)
+        await _delete_cmd(m)

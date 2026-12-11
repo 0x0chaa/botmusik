@@ -17,6 +17,7 @@ UPDATES_URL = os.environ.get("UPDATES_URL", "").strip()  # link channel update (
 SUPPORT_URL = os.environ.get("SUPPORT_URL", "").strip()  # link grup support (opsional)
 MAX_DURATION = _int("MAX_DURATION_MIN", 120) * 60  # batas audio (2 jam), 0 = tanpa batas
 CACHE_HOURS = _int("CACHE_HOURS", 6)
+DELETE_COMMANDS = _int("DELETE_COMMANDS", 1)  # 1 = hapus pesan perintah di grup setelah bot membalas
 MAX_PLAYLIST = _int("MAX_PLAYLIST", 25)  # maksimal lagu yang diambil dari 1 playlist/album
 
 # Video (/vplay)
