@@ -2,7 +2,7 @@
 import asyncio
 import logging
 
-from pyrogram import Client, filters
+from pyrogram import Client, enums, filters
 from pyrogram.errors import FloodWait
 from pyrogram.types import Message
 
@@ -132,7 +132,7 @@ def register_emoji(bot: Client) -> None:
             await m.reply(
                 f"Gagal memakai emoji itu untuk `{name}`, dikembalikan ke emoji biasa\n"
                 f"Error: {type(e).__name__}: {e}",
-                parse_mode=None,
+                parse_mode=enums.ParseMode.DISABLED,
             )
 
     @bot.on_message(filters.command("emoji") & filters.private)
@@ -150,4 +150,4 @@ def register_emoji(bot: Client) -> None:
         except Exception as e:
             log.warning("/emoji gagal: %s", e)
             plain = [f"{n}: {'premium ' + aktif[n] if n in aktif else 'biasa'}" for n in emoji.DEFAULTS]
-            await m.reply(f"Error: {type(e).__name__}: {e}\n\n" + "\n".join(plain), parse_mode=None)
+            await m.reply(f"Error: {type(e).__name__}: {e}\n\n" + "\n".join(plain), parse_mode=enums.ParseMode.DISABLED)
