@@ -392,18 +392,56 @@ def register(bot: Client, player: Player | None) -> None:
             text = "⚠️ Antrean sudah dikosongkan, tapi pengecekan asisten gagal. Coba /play."
         await _safe(status.edit, text)
 
+    PER_PAGE = 10
+
+    def _queue_page(chat_id: int, page: int):
+        q = player.queues.get(chat_id) or []
+        if not q:
+            return "Antrean kosong.", None
+        waiting = q[1:]
+        pages = max(1, (len(waiting) + PER_PAGE - 1) // PER_PAGE)
+        page = max(0, min(page, pages - 1))
+        start = page * PER_PAGE
+        chunk = waiting[start:start + PER_PAGE]
+
+        now = q[0]
+        lines = [
+            f"{'🎬' if now.video else '▶️'} **Sekarang diputar:** {now.title} ({fmt_duration(now.duration)})",
+            "",
+        ]
+        if waiting:
+            lines.append(f"📃 **Antrean** ({len(waiting)} lagu)")
+            lines += [
+                f"{start + i}. {'🎬 ' if t.video else ''}{t.title} ({fmt_duration(t.duration)})"
+                for i, t in enumerate(chunk, 1)
+            ]
+        else:
+            lines.append("Tidak ada lagu lain di antrean.")
+
+        buttons = []
+        if page > 0:
+            buttons.append(InlineKeyboardButton(
+                f"⬅️ {start - PER_PAGE + 1}–{start}", callback_data=f"q:{page - 1}"))
+        if page < pages - 1:
+            nxt_start = start + PER_PAGE + 1
+            nxt_end = min(start + 2 * PER_PAGE, len(waiting))
+            buttons.append(InlineKeyboardButton(
+                f"{nxt_start}–{nxt_end} ➡️", callback_data=f"q:{page + 1}"))
+        markup = InlineKeyboardMarkup([buttons]) if buttons else None
+        return "\n".join(lines), markup
+
     @bot.on_message(filters.command(["queue", "q"]) & filters.group)
     async def queue(_, m: Message):
-        q = player.queues.get(m.chat.id) or []
-        if not q:
-            await _safe(m.reply, "Antrean kosong.")
-            return await _delete_cmd(m)
-        lines = [f"{'🎬' if q[0].video else '▶️'} **{q[0].title}** ({fmt_duration(q[0].duration)})"]
-        lines += [
-            f"{i}. {'🎬 ' if t.video else ''}{t.title} ({fmt_duration(t.duration)})"
-            for i, t in enumerate(q[1:16], 1)
-        ]
-        if len(q) > 16:
-            lines.append(f"...dan {len(q) - 16} lagu lagi")
-        await _safe(m.reply, "\n".join(lines), disable_web_page_preview=True)
+        text, markup = _queue_page(m.chat.id, 0)
+        await _safe(m.reply, text, reply_markup=markup, disable_web_page_preview=True)
         await _delete_cmd(m)
+
+    @bot.on_callback_query(filters.regex(r"^q:\d+$"))
+    async def queue_page_btn(_, cq: CallbackQuery):
+        page = int(cq.data.split(":")[1])
+        text, markup = _queue_page(cq.message.chat.id, page)
+        try:
+            await cq.message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+        except Exception:
+            pass
+        await _safe(cq.answer)
