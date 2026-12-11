@@ -4,7 +4,7 @@ import os
 
 from pyrogram import Client, idle
 
-from . import config, downloader, handlers, menu
+from . import broadcast, chats, config, downloader, handlers, menu
 
 logging.basicConfig(
     level=logging.INFO,
@@ -17,6 +17,7 @@ log = logging.getLogger("botmusik")
 async def main() -> None:
     config.check()
     os.makedirs(config.DOWNLOAD_DIR, exist_ok=True)
+    chats.load()
 
     bot = Client(
         "bot",
@@ -43,9 +44,11 @@ async def main() -> None:
         )
         await assistant.start()
         # isi cache grup supaya assistant "kenal" grup yang sudah diikuti
+        # sekalian catat grup yang diikuti assistant (untuk /broadcast)
         try:
-            async for _ in assistant.get_dialogs():
-                pass
+            async for d in assistant.get_dialogs():
+                if d.chat and d.chat.type.name in ("GROUP", "SUPERGROUP"):
+                    chats.add(d.chat.id)
         except Exception:
             log.warning("Gagal memuat daftar chat assistant")
         player = Player(bot, assistant)
@@ -54,6 +57,7 @@ async def main() -> None:
     else:
         log.warning("SESSION_STRING kosong: fitur voice chat nonaktif, /song tetap jalan")
 
+    broadcast.register(bot)
     menu.register(bot, player)
     handlers.register(bot, player)
     cleanup = asyncio.create_task(
