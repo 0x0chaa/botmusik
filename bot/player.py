@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from pyrogram import Client
 from pyrogram.errors import FloodWait
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from pytgcalls import PyTgCalls
 from pytgcalls import filters as fl
 from pytgcalls.types import AudioQuality, MediaStream
@@ -218,8 +219,12 @@ class Player:
             if nxt
             else "✅ Antrean habis, keluar dari voice chat."
         )
+        markup = (
+            InlineKeyboardMarkup([[InlineKeyboardButton("CLOSE", callback_data="close")]])
+            if nxt else None
+        )
         try:
-            await self.bot.send_message(chat_id, text)
+            await self.bot.send_message(chat_id, text, reply_markup=markup)
         except FloodWait as e:
             await asyncio.sleep(e.value)
         except Exception:
