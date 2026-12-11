@@ -427,8 +427,9 @@ def register(bot: Client, player: Player | None) -> None:
             nxt_end = min(start + 2 * PER_PAGE, len(waiting))
             buttons.append(InlineKeyboardButton(
                 f"{nxt_start}–{nxt_end} ➡️", callback_data=f"q:{page + 1}"))
-        markup = InlineKeyboardMarkup([buttons]) if buttons else None
-        return "\n".join(lines), markup
+        rows = [buttons] if buttons else []
+        rows.append([InlineKeyboardButton("CLOSE", callback_data="close")])
+        return "\n".join(lines), InlineKeyboardMarkup(rows)
 
     @bot.on_message(filters.command(["queue", "q"]) & filters.group)
     async def queue(_, m: Message):
