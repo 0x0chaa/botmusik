@@ -57,7 +57,7 @@ def _md_to_html(text: str) -> str:
     t = _html.escape(text, quote=False)
     t = re.sub(r"\[([^\]]+)\]\((tg://user\?id=\d+)\)", r'<a href="\2">\1</a>', t)
     t = re.sub(r'&lt;emoji id="(\d+)"&gt;(.*?)&lt;/emoji&gt;', r'<tg-emoji emoji-id="\1">\2</tg-emoji>', t)
-    t = re.sub(r'&lt;a href="(tg://user\?id=\d+)"&gt;(.*?)&lt;/a&gt;', r'<a href="\1">\2</a>', t)
+    t = re.sub(r'&lt;a href=["\']?(tg://user\?id=\d+)["\']?&gt;(.*?)&lt;/a&gt;', r'<a href="\1">\2</a>', t)
     t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t, flags=re.S)
     return t
 
