@@ -31,6 +31,9 @@ async def main() -> None:
     me = await bot.get_me()
     log.info("Bot @%s aktif", me.username)
 
+    broadcast.register(bot)
+    broadcast.register_emoji(bot)
+
     assistant = None
     player = None
     if config.SESSION_STRING:
@@ -44,24 +47,29 @@ async def main() -> None:
             no_updates=False,
         )
         await assistant.start()
-        # isi cache grup supaya assistant "kenal" grup yang sudah diikuti
-        # sekalian catat grup yang diikuti assistant (untuk /broadcast)
-        try:
-            async for d in assistant.get_dialogs():
-                if d.chat and d.chat.type.name in ("GROUP", "SUPERGROUP"):
-                    chats.add(d.chat.id)
-        except Exception:
-            log.warning("Gagal memuat daftar chat assistant")
         player = Player(bot, assistant)
         await player.start()
         log.info("Assistant voice chat aktif")
     else:
         log.warning("SESSION_STRING kosong: fitur voice chat nonaktif, /song tetap jalan")
 
-    broadcast.register(bot)
-    broadcast.register_emoji(bot)
     menu.register(bot, player)
     handlers.register(bot, player)
+
+    async def warmup() -> None:
+        """Muat daftar chat assistant di belakang (cache grup + daftar /broadcast)."""
+        if not assistant:
+            return
+        try:
+            async for d in assistant.get_dialogs():
+                if d.chat and d.chat.type.name in ("GROUP", "SUPERGROUP"):
+                    chats.add(d.chat.id)
+            log.info("Daftar grup assistant selesai dimuat")
+        except Exception:
+            log.warning("Gagal memuat daftar chat assistant")
+
+    warm = asyncio.create_task(warmup())
+    log.info("Bot siap menerima perintah")
     cleanup = asyncio.create_task(
         downloader.cleanup_loop(player.files_in_use if player else set)
     )
@@ -69,6 +77,7 @@ async def main() -> None:
     await idle()
 
     cleanup.cancel()
+    warm.cancel()
     if assistant:
         await assistant.stop()
     await bot.stop()
