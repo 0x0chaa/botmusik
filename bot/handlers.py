@@ -236,6 +236,7 @@ def register(bot: Client, player: Player | None) -> None:
             )
         else:
             text = f"➕ **Masuk antrean #{pos}:** {icon} {track.title} ({fmt_duration(track.duration)})"
+            return await _safe(status.edit, text, disable_web_page_preview=True)
         await _show_controls(status, text)
 
     async def _play_spotify(m: Message, status: Message, url: str, video: bool):
@@ -288,7 +289,11 @@ def register(bot: Client, player: Player | None) -> None:
             else f"➕ **Masuk antrean #{first_pos}:** {first.title}"
         )
         extra = f"\n📃 +{len(rest)} lagu lagi dari **{name}** masuk antrean" if rest else ""
-        await _show_controls(status, head + extra + f"\nDiminta oleh: {requester}")
+        msg = head + extra + f"\nDiminta oleh: {requester}"
+        if first_pos == 0:
+            await _show_controls(status, msg)
+        else:
+            await _safe(status.edit, msg, disable_web_page_preview=True)
 
     @bot.on_message(filters.command(["play", "p"]) & filters.group)
     async def play(client: Client, m: Message):
