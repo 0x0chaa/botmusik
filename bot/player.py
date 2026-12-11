@@ -175,6 +175,15 @@ class Player:
             self.queues.pop(chat_id, None)
             await self._leave(chat_id)
 
+    async def refresh(self, chat_id: int) -> None:
+        """Reset total untuk satu grup: kosongkan antrean, keluar VC, lupakan cache assistant."""
+        async with self.locks[chat_id]:
+            self.queues.pop(chat_id, None)
+            self.paused.discard(chat_id)
+            await self._leave(chat_id)
+        self.joined.discard(chat_id)
+        await self.ensure_assistant(chat_id)
+
     async def pause(self, chat_id: int) -> bool:
         if not self.now(chat_id) or chat_id in self.paused:
             return False

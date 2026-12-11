@@ -124,7 +124,7 @@ def register(bot: Client, player: Player | None) -> None:
 
     # ---------------- voice chat ----------------
     if player is None:
-        @bot.on_message(filters.command(["play", "p", "vplay", "vp", "pause", "resume", "skip", "end", "queue"]))
+        @bot.on_message(filters.command(["play", "p", "vplay", "vp", "pause", "resume", "skip", "end", "queue", "refresh"]))
         async def no_vc(_, m: Message):
             await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi). Pakai /song dulu.")
         return
@@ -289,6 +289,37 @@ def register(bot: Client, player: Player | None) -> None:
             except Exception:
                 pass
         await _safe(cq.answer)
+
+    @bot.on_message(filters.command(["refresh", "reload"]) & filters.group)
+    async def refresh_cmd(client: Client, m: Message):
+        uid = m.from_user.id if m.from_user else 0
+        is_admin = False
+        if config.OWNER_ID and uid == config.OWNER_ID:
+            is_admin = True
+        else:
+            try:
+                member = await client.get_chat_member(m.chat.id, uid)
+                is_admin = member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR)
+            except Exception:
+                pass
+        if not is_admin:
+            await _safe(m.reply, "Hanya admin grup yang bisa memakai /refresh.")
+            return await _delete_cmd(m)
+        status = await _safe(m.reply, "🔄 Me-refresh Lyra...")
+        await _delete_cmd(m)
+        try:
+            await player.refresh(m.chat.id)
+            text = (
+                "✅ **Lyra sudah di-refresh.**\n"
+                "Antrean dikosongkan, asisten keluar dari voice chat, dan koneksi dicek ulang.\n"
+                "Silakan /play lagi."
+            )
+        except VoiceChatError as e:
+            text = f"⚠️ Antrean sudah dikosongkan, tapi: {e}"
+        except Exception:
+            log.exception("refresh error")
+            text = "⚠️ Antrean sudah dikosongkan, tapi pengecekan asisten gagal. Coba /play."
+        await _safe(status.edit, text)
 
     @bot.on_message(filters.command(["queue", "q"]) & filters.group)
     async def queue(_, m: Message):
