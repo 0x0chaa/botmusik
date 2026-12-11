@@ -62,10 +62,10 @@ def _friendly(err: Exception) -> DownloadError:
     text = str(err)
     log.warning("yt-dlp error: %s", text)
     if "Sign in to confirm" in text or "not a bot" in text:
-        return DownloadError("YouTube memblokir server. Pasang cookies.txt (lihat README)")
+        return DownloadError("YouTube memblokir server, pasang cookies.txt (lihat README)")
     if "Private video" in text or "unavailable" in text.lower():
         return DownloadError("Video tidak tersedia / private")
-    return DownloadError("Gagal mengambil lagu. Coba judul atau link lain")
+    return DownloadError("Gagal mengambil lagu, coba judul atau link lain")
 
 
 def _extract(query: str) -> dict:

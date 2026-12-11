@@ -152,7 +152,7 @@ def register(bot: Client, player: Player | None) -> None:
     async def song(_, m: Message):
         query = _query(m)
         if not query:
-            return await _safe(m.reply, "Ketik judul atau link. Contoh: `/song noah separuh aku`")
+            return await _safe(m.reply, "Ketik judul atau link, contoh: `/song noah separuh aku`")
         status = await _safe(m.reply, "🔎 Mencari lagu...")
         await _delete_cmd(m)
         try:
@@ -166,7 +166,7 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(status.edit, f"❌ {e}")
         except Exception:
             log.exception("song error")
-            return await _safe(status.edit, "❌ Terjadi kesalahan. Coba lagi")
+            return await _safe(status.edit, "❌ Terjadi kesalahan, coba lagi")
         await _safe(status.edit, "📤 Mengirim...")
         try:
             await _safe(
@@ -186,7 +186,7 @@ def register(bot: Client, player: Player | None) -> None:
     if player is None:
         @bot.on_message(filters.command(["play", "p", "vplay", "vp", "pause", "resume", "skip", "end", "queue", "refresh"]))
         async def no_vc(_, m: Message):
-            await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi). Pakai /song dulu")
+            await _safe(m.reply, "Fitur voice chat belum aktif (SESSION_STRING belum diisi), pakai /song dulu")
         return
 
     async def _start_play(client: Client, m: Message, video: bool):
@@ -226,7 +226,7 @@ def register(bot: Client, player: Player | None) -> None:
             return await _safe(status.edit, f"❌ {e}")
         except Exception:
             log.exception("play error")
-            return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar")
+            return await _safe(status.edit, "❌ Gagal memutar, coba lagi sebentar")
 
         icon = "🎬" if video else "▶️"
         if pos == 0:
@@ -252,7 +252,7 @@ def register(bot: Client, player: Player | None) -> None:
             log.exception("spotify error")
             return await _safe(status.edit, "❌ Gagal membaca link Spotify")
 
-        await _safe(status.edit, f"🎧 Spotify: **{name}** ({len(items)} lagu). Mencari di YouTube...")
+        await _safe(status.edit, f"🎧 Spotify: **{name}** ({len(items)} lagu), mencari di YouTube...")
         # lagu pertama diunduh sekarang (cari yang berhasil), sisanya diunduh saat gilirannya
         first_pos = None
         rest = items
@@ -268,7 +268,7 @@ def register(bot: Client, player: Player | None) -> None:
                 return await _safe(status.edit, f"❌ {e}")
             except Exception:
                 log.exception("spotify play error")
-                return await _safe(status.edit, "❌ Gagal memutar. Coba lagi sebentar")
+                return await _safe(status.edit, "❌ Gagal memutar, coba lagi sebentar")
             rest = items[i + 1:]
             first = track
             break
@@ -314,7 +314,7 @@ def register(bot: Client, player: Player | None) -> None:
             return "▶️ Dilanjutkan" if await player.resume(chat_id) else "Lagu tidak sedang dijeda"
         if action == "skip":
             nxt = await player.skip(chat_id)
-            return f"⏭ Dilewati. Sekarang: {nxt.title}" if nxt else "⏭ Dilewati. Antrean habis"
+            return f"⏭ Dilewati, sekarang: {nxt.title}" if nxt else "⏭ Dilewati, antrean habis"
         if action == "stop":
             await player.stop(chat_id)
             return "⏹ Dihentikan & antrean dikosongkan"
@@ -328,7 +328,7 @@ def register(bot: Client, player: Player | None) -> None:
             text = await _control(client, m.chat.id, uid, "stop" if action == "end" else action)
         except Exception:
             log.exception("control error")
-            text = "❌ Gagal. Coba lagi"
+            text = "❌ Gagal, coba lagi"
         sent = await _safe(m.reply, text)
         await _delete_cmd(m)
         if sent and text.startswith("⏹"):
@@ -340,7 +340,7 @@ def register(bot: Client, player: Player | None) -> None:
             text = await _control(client, cq.message.chat.id, cq.from_user.id, cq.data)
         except Exception:
             log.exception("button error")
-            text = "Gagal. Coba lagi"
+            text = "Gagal, coba lagi"
         await _safe(cq.answer, text[:190], show_alert=False)
 
     async def _delete_later(msg: Message, delay: int = 10) -> None:
@@ -391,7 +391,7 @@ def register(bot: Client, player: Player | None) -> None:
             text = f"⚠️ Antrean sudah dikosongkan, tapi: {e}"
         except Exception:
             log.exception("refresh error")
-            text = "⚠️ Antrean sudah dikosongkan, tapi pengecekan asisten gagal. Coba /play"
+            text = "⚠️ Antrean sudah dikosongkan, tapi pengecekan asisten gagal, coba /play"
         await _safe(status.edit, text)
 
     PER_PAGE = 10

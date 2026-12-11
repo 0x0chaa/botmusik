@@ -67,7 +67,7 @@ class Player:
             link = await self.bot.export_chat_invite_link(chat_id)
         except Exception as e:
             raise VoiceChatError(
-                "Assistant belum ada di grup. Jadikan bot admin (izin *Undang pengguna*) "
+                "Assistant belum ada di grup, jadikan bot admin (izin *Undang pengguna*) "
                 "atau tambahkan akun assistant secara manual"
             ) from e
         try:
@@ -132,7 +132,7 @@ class Player:
             name = type(e).__name__
             if "NoActive" in name or "GROUPCALL" in str(e).upper():
                 raise VoiceChatError(
-                    "Voice chat belum aktif. Mulai voice chat dulu, atau jadikan akun assistant "
+                    "Voice chat belum aktif, mulai voice chat dulu, atau jadikan akun assistant "
                     "admin dengan izin *Kelola obrolan suara*"
                 ) from e
             raise

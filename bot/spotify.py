@@ -57,7 +57,7 @@ def resolve(url: str, limit: int = 25) -> tuple[str, list[dict]]:
     """Return (nama koleksi, [{"query", "title", "duration"}]). Blocking: panggil lewat to_thread."""
     m = SPOTIFY_RE.search(url)
     if not m:
-        raise SpotifyError("Link Spotify tidak dikenali. Pakai link open.spotify.com")
+        raise SpotifyError("Link Spotify tidak dikenali, pakai link open.spotify.com")
     kind, sid = m.group(1).lower(), m.group(2)
     embed = f"https://open.spotify.com/embed/{kind}/{sid}"
     req = urllib.request.Request(embed, headers={"User-Agent": _UA, "Accept-Language": "en"})
@@ -66,7 +66,7 @@ def resolve(url: str, limit: int = 25) -> tuple[str, list[dict]]:
             html = resp.read().decode("utf-8", "replace")
     except Exception as e:
         log.warning("Spotify embed gagal: %s", e)
-        raise SpotifyError("Gagal membaca link Spotify. Coba lagi nanti") from e
+        raise SpotifyError("Gagal membaca link Spotify, coba lagi nanti") from e
 
     match = _NEXT_DATA_RE.search(html)
     if not match:
