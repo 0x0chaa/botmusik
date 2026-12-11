@@ -74,7 +74,7 @@ async def _style_controls(msg) -> None:
     try:
         await asyncio.to_thread(_bot_api_style, msg.chat.id, msg.id)
     except Exception as e:
-        log.debug("Tombol berwarna gagal (tetap pakai tombol biasa): %s", e)
+        log.warning("Tombol berwarna gagal (tetap pakai tombol biasa): %s", e)
 
 
 def _query(m: Message) -> str:
