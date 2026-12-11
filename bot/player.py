@@ -206,6 +206,14 @@ class Player:
         except Exception:
             pass
 
+    @staticmethod
+    async def _delete_later(msg, delay: int) -> None:
+        await asyncio.sleep(delay)
+        try:
+            await msg.delete()
+        except Exception:
+            pass
+
     # ---------- event ----------
     async def _on_stream_end(self, _client, update) -> None:
         stream_type = getattr(update, "stream_type", None)
@@ -224,7 +232,9 @@ class Player:
             if nxt else None
         )
         try:
-            await self.bot.send_message(chat_id, text, reply_markup=markup)
+            sent = await self.bot.send_message(chat_id, text, reply_markup=markup)
+            if not nxt:
+                asyncio.create_task(self._delete_later(sent, 10))
         except FloodWait as e:
             await asyncio.sleep(e.value)
         except Exception:
