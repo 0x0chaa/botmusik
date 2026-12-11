@@ -37,6 +37,8 @@ CONTROLS = InlineKeyboardMarkup(
 )
 
 
+CLOSE_ONLY = InlineKeyboardMarkup([[InlineKeyboardButton("CLOSE", callback_data="close")]])
+
 STYLED_CONTROLS = {
     "inline_keyboard": [
         [
@@ -240,7 +242,7 @@ def register(bot: Client, player: Player | None) -> None:
             )
         else:
             text = f"➕ **Masuk antrean #{pos}:** {icon} {track.title} ({fmt_duration(track.duration)})"
-            return await _safe(status.edit, text, disable_web_page_preview=True)
+            return await _safe(status.edit, text, reply_markup=CLOSE_ONLY, disable_web_page_preview=True)
         await _show_controls(status, text)
 
     async def _play_spotify(m: Message, status: Message, url: str, video: bool):
@@ -297,7 +299,7 @@ def register(bot: Client, player: Player | None) -> None:
         if first_pos == 0:
             await _show_controls(status, msg)
         else:
-            await _safe(status.edit, msg, disable_web_page_preview=True)
+            await _safe(status.edit, msg, reply_markup=CLOSE_ONLY, disable_web_page_preview=True)
 
     @bot.on_message(filters.command(["play", "p"]) & filters.group)
     async def play(client: Client, m: Message):
@@ -333,7 +335,8 @@ def register(bot: Client, player: Player | None) -> None:
         except Exception:
             log.exception("control error")
             text = "❌ Gagal, coba lagi"
-        sent = await _safe(m.reply, text)
+        markup = CLOSE_ONLY if text.startswith("⏭") else None
+        sent = await _safe(m.reply, text, reply_markup=markup)
         await _delete_cmd(m)
         if sent and "Dihentikan" in text:
             asyncio.create_task(_delete_later(sent, 7))
