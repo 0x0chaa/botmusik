@@ -1,4 +1,5 @@
 import asyncio
+import re
 import logging
 import os
 
@@ -49,32 +50,50 @@ STYLED_CONTROLS = {
 }
 
 
-def _bot_api_style(chat_id: int, message_id: int) -> None:
-    """Ganti tombol kontrol jadi berwarna lewat Bot API resmi (Pyrofork belum mendukung warna)."""
+def _md_to_html(text: str) -> str:
+    """Ubah teks markdown sederhana (**tebal**, mention) ke HTML untuk Bot API."""
+    import html as _html
+
+    t = _html.escape(text, quote=False)
+    t = re.sub(r"\[([^\]]+)\]\((tg://user\?id=\d+)\)", r'<a href="\2">\1</a>', t)
+    t = re.sub(r'&lt;a href="(tg://user\?id=\d+)"&gt;(.*?)&lt;/a&gt;', r'<a href="\1">\2</a>', t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t, flags=re.S)
+    return t
+
+
+def _bot_api_edit(chat_id: int, message_id: int, text: str) -> None:
+    """Edit teks + tombol berwarna sekaligus lewat Bot API resmi (Pyrofork belum mendukung warna)."""
     import json
     import urllib.request
 
     body = json.dumps({
         "chat_id": chat_id,
         "message_id": message_id,
+        "text": _md_to_html(text),
+        "parse_mode": "HTML",
+        "link_preview_options": {"is_disabled": True},
         "reply_markup": STYLED_CONTROLS,
     }).encode()
     req = urllib.request.Request(
-        f"https://api.telegram.org/bot{config.BOT_TOKEN}/editMessageReplyMarkup",
+        f"https://api.telegram.org/bot{config.BOT_TOKEN}/editMessageText",
         data=body,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    with urllib.request.urlopen(req, timeout=8) as resp:
         resp.read()
 
 
-async def _style_controls(msg) -> None:
-    if not msg or not config.COLOR_BUTTONS:
+async def _show_controls(msg, text: str) -> None:
+    """Tampilkan pesan lagu + tombol. Berwarna kalau bisa, tombol biasa kalau gagal."""
+    if msg is None:
         return
-    try:
-        await asyncio.to_thread(_bot_api_style, msg.chat.id, msg.id)
-    except Exception as e:
-        log.warning("Tombol berwarna gagal (tetap pakai tombol biasa): %s", e)
+    if config.COLOR_BUTTONS:
+        try:
+            await asyncio.to_thread(_bot_api_edit, msg.chat.id, msg.id, text)
+            return
+        except Exception as e:
+            log.warning("Tombol berwarna gagal, pakai tombol biasa: %s", e)
+    await _safe(msg.edit, text, reply_markup=CONTROLS, disable_web_page_preview=True)
 
 
 def _query(m: Message) -> str:
@@ -217,8 +236,7 @@ def register(bot: Client, player: Player | None) -> None:
             )
         else:
             text = f"➕ **Masuk antrean #{pos}:** {icon} {track.title} ({fmt_duration(track.duration)})"
-        await _safe(status.edit, text, reply_markup=CONTROLS, disable_web_page_preview=True)
-        await _style_controls(status)
+        await _show_controls(status, text)
 
     async def _play_spotify(m: Message, status: Message, url: str, video: bool):
         chat_id = m.chat.id
@@ -270,8 +288,7 @@ def register(bot: Client, player: Player | None) -> None:
             else f"➕ **Masuk antrean #{first_pos}:** {first.title}"
         )
         extra = f"\n📃 +{len(rest)} lagu lagi dari **{name}** masuk antrean" if rest else ""
-        await _safe(status.edit, head + extra + f"\nDiminta oleh: {requester}", reply_markup=CONTROLS)
-        await _style_controls(status)
+        await _show_controls(status, head + extra + f"\nDiminta oleh: {requester}")
 
     @bot.on_message(filters.command(["play", "p"]) & filters.group)
     async def play(client: Client, m: Message):
