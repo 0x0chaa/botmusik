@@ -27,7 +27,15 @@ apt-get install -y git curl
 curl -fsSL https://get.docker.com | sh
 
 # 3. User utama (yang dibuat saat membuat VPS)
-U=$(getent passwd 1000 | cut -d: -f1)
+# tunggu sebentar kalau user belum dibuat
+for i in $(seq 1 30); do
+  U=$(getent passwd 1000 | cut -d: -f1)
+  [ -n "$U" ] && break
+  U=$(ls /home 2>/dev/null | head -1)
+  [ -n "$U" ] && id "$U" >/dev/null 2>&1 && break
+  U=""
+  sleep 10
+done
 [ -z "$U" ] && U=root
 H=$(getent passwd "$U" | cut -d: -f6)
 [ "$U" != "root" ] && usermod -aG docker "$U"
