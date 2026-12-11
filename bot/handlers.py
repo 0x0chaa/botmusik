@@ -329,8 +329,10 @@ def register(bot: Client, player: Player | None) -> None:
         except Exception:
             log.exception("control error")
             text = "❌ Gagal. Coba lagi."
-        await _safe(m.reply, text)
+        sent = await _safe(m.reply, text)
         await _delete_cmd(m)
+        if sent and text.startswith("⏹"):
+            asyncio.create_task(_delete_later(sent, 7))
 
     @bot.on_callback_query(filters.regex(r"^(pause|resume|skip|stop)$"))
     async def control_btn(client: Client, cq: CallbackQuery):
