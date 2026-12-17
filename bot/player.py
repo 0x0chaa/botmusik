@@ -141,7 +141,8 @@ class Player:
         try:
             await self.calls.play(chat_id, stream)
         except Exception as e:
-            if track.path.startswith("http") and track.url:
+            no_call = "NoActive" in type(e).__name__ or "GROUPCALL" in str(e).upper()
+            if track.path.startswith("http") and track.url and not no_call:
                 # stream langsung gagal: unduh dulu lalu coba sekali lagi
                 log.warning("Stream langsung gagal (%s), mengunduh video dulu", e)
                 fetched = await downloader.fetch(track.url, video=True, stream=False)
