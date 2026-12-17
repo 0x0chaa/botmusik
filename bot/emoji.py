@@ -26,6 +26,8 @@ DEFAULTS = {
     "gagal": "❌",
     "musik": "🎵",
     "ping": "🏓",
+    "koneksi": "⚡",
+    "voice": "🔊",
     "spotify": "🎧",
     "playlist": "📃",
     "durasi": "⏱",
