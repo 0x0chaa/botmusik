@@ -114,6 +114,7 @@ class Player:
             track.path = fetched.path
             track.duration = fetched.duration or track.duration
             track.url = fetched.url
+        log.info("Memutar %s di %s: %s", "VIDEO" if track.video else "audio", chat_id, track.path)
         if track.video:
             kwargs = {"audio_parameters": AudioQuality.HIGH}
             vp = self._video_params()

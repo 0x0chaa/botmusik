@@ -37,6 +37,22 @@ CONTROLS = InlineKeyboardMarkup(
 )
 
 
+# VPS tidak punya IPv6: paksa koneksi ke Bot API Telegram lewat IPv4
+import socket as _socket
+
+_orig_getaddrinfo = _socket.getaddrinfo
+
+
+def _getaddrinfo_v4_first(host, *args, **kwargs):
+    res = _orig_getaddrinfo(host, *args, **kwargs)
+    if host == "api.telegram.org":
+        v4 = [r for r in res if r[0] == _socket.AF_INET]
+        return v4 or res
+    return res
+
+
+_socket.getaddrinfo = _getaddrinfo_v4_first
+
 CLOSE_ONLY = InlineKeyboardMarkup([[InlineKeyboardButton("CLOSE", callback_data="close")]])
 
 STYLED_CONTROLS = {
