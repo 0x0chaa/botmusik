@@ -13,6 +13,8 @@ logging.basicConfig(
 logging.getLogger("pyrogram").setLevel(logging.WARNING)
 # "socket.send() raised exception" membanjiri log saat koneksi putus
 logging.getLogger("asyncio").setLevel(logging.ERROR)
+logging.getLogger("pytgcalls").setLevel(logging.INFO)
+logging.getLogger("ntgcalls").setLevel(logging.INFO)
 log = logging.getLogger("botmusik")
 
 
