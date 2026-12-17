@@ -11,6 +11,8 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logging.getLogger("pyrogram").setLevel(logging.WARNING)
+# "socket.send() raised exception" membanjiri log saat koneksi putus
+logging.getLogger("asyncio").setLevel(logging.ERROR)
 log = logging.getLogger("botmusik")
 
 
@@ -68,6 +70,25 @@ async def main() -> None:
         except Exception:
             log.warning("Gagal memuat daftar chat assistant")
 
+    async def watchdog() -> None:
+        """Cek koneksi ke Telegram tiap menit. Kalau macet 3x berturut-turut,
+        keluar supaya Docker menyalakan ulang bot dengan koneksi baru."""
+        fails = 0
+        while True:
+            await asyncio.sleep(60)
+            try:
+                await asyncio.wait_for(bot.get_me(), 20)
+                if assistant:
+                    await asyncio.wait_for(assistant.get_me(), 20)
+                fails = 0
+            except Exception as e:
+                fails += 1
+                log.warning("Watchdog: koneksi Telegram bermasalah (%d/3): %s", fails, e)
+                if fails >= 3:
+                    log.error("Watchdog: koneksi macet, bot di-restart otomatis")
+                    os._exit(1)
+
+    watch = asyncio.create_task(watchdog())
     warm = asyncio.create_task(warmup())
     log.info("Bot siap menerima perintah")
     cleanup = asyncio.create_task(
@@ -78,6 +99,7 @@ async def main() -> None:
 
     cleanup.cancel()
     warm.cancel()
+    watch.cancel()
     if assistant:
         await assistant.stop()
     await bot.stop()
