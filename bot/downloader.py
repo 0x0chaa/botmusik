@@ -117,8 +117,11 @@ def _source_url(info: dict) -> str:
 
 def _video_format() -> str:
     q = config.VIDEO_QUALITY
+    # utamakan H.264 (avc1): paling ringan & paling cocok untuk video chat Telegram
     return (
-        f"bestvideo[height<={q}][ext=mp4]+bestaudio[ext=m4a]/"
+        f"bestvideo[height<={q}][vcodec^=avc1]+bestaudio[ext=m4a]/"
+        f"bestvideo[height<={q}][vcodec^=avc1]+bestaudio/"
+        f"best[height<={q}][vcodec^=avc1]/"
         f"bestvideo[height<={q}]+bestaudio/"
         f"best[height<={q}]/best"
     )
@@ -133,7 +136,7 @@ def _download(info: dict, as_mp3: bool, video: bool = False) -> str:
             opts["format"] = _video_format()
             opts["merge_output_format"] = "mp4"
             opts["outtmpl"] = os.path.join(
-                config.DOWNLOAD_DIR, f"%(extractor)s_%(id)s_v{config.VIDEO_QUALITY}.%(ext)s"
+                config.DOWNLOAD_DIR, f"%(extractor)s_%(id)s_h{config.VIDEO_QUALITY}.%(ext)s"
             )
         else:
             opts["format"] = "bestaudio[ext=m4a]/bestaudio/best"
@@ -176,7 +179,7 @@ async def fetch(query: str, as_mp3: bool = False, video: bool = False) -> Track:
         jenis = "video" if video else "lagu"
         raise DownloadError(f"Durasi {jenis} maksimal {limit // 60} menit")
 
-    key = _key(info) + (f"_v{config.VIDEO_QUALITY}" if video else "")
+    key = _key(info) + (f"_h{config.VIDEO_QUALITY}" if video else "")
     lock = _locks.setdefault(key, asyncio.Lock())
     async with lock:
         path = _cached(key, as_mp3) or await asyncio.to_thread(_download, info, as_mp3, video)

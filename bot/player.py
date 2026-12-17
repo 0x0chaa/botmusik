@@ -120,6 +120,9 @@ class Player:
             vp = self._video_params()
             if vp is not None:
                 kwargs["video_parameters"] = vp
+            required = getattr(MediaStream.Flags, "REQUIRED", None)
+            if required is not None:
+                kwargs["video_flags"] = required  # wajib ada gambar, jangan diam-diam audio saja
             stream = MediaStream(track.path, **kwargs)
         else:
             stream = MediaStream(
