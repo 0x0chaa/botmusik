@@ -151,7 +151,25 @@ def register(bot: Client, player: Player | None) -> None:
 
     @bot.on_message(filters.command("ping"))
     async def ping(_, m: Message):
-        await _safe(m.reply, "🏓 Pong! Bot aktif")
+        import time as _time
+
+        start = _time.monotonic()
+        sent = await _safe(m.reply, "🏓 Pong!")
+        ms = int((_time.monotonic() - start) * 1000)
+        if ms < 300:
+            mutu = "cepat"
+        elif ms < 1000:
+            mutu = "normal"
+        else:
+            mutu = "lambat"
+        active = len(player.queues) if player else 0
+        if sent:
+            await _safe(
+                sent.edit,
+                f"🏓 Pong! Bot aktif\n"
+                f"⚡ Ping: {ms} ms ({mutu})\n"
+                f"🔊 Voice chat aktif: {active}",
+            )
 
     # ---------------- /song : kirim MP3 ----------------
     @bot.on_message(filters.command(["song", "mp3"]))
