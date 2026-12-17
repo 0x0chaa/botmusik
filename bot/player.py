@@ -35,7 +35,8 @@ class Player:
         self.paused: set[int] = set()
         self.locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.joined: set[int] = set()
-        self.np_msgs: dict[int, list[int]] = defaultdict(list)  # pesan "Sekarang diputar" per grup
+        self.np_msgs: dict[int, list[int]] = defaultdict(list)
+        self.call_mode: dict[int, str] = {}  # "audio" / "video" yang sedang dipakai di tiap grup  # pesan "Sekarang diputar" per grup
         self.calls.on_update(fl.stream_end())(self._on_stream_end)
 
     async def start(self) -> None:
@@ -115,7 +116,18 @@ class Player:
             track.path = fetched.path
             track.duration = fetched.duration or track.duration
             track.url = fetched.url
-        log.info("Memutar %s di %s: %s", "VIDEO" if track.video else "audio", chat_id, track.path)
+        mode = "video" if track.video else "audio"
+        if self.call_mode.get(chat_id) and self.call_mode[chat_id] != mode:
+            # ganti audio <-> video: keluar dulu lalu masuk lagi, supaya Telegram
+            # tahu kamera assistant menyala/mati (kalau tidak, video tidak tampil)
+            log.info("Ganti mode %s -> %s di %s, masuk ulang", self.call_mode[chat_id], mode, chat_id)
+            try:
+                await self._calls("leave_call", "leave_group_call", chat_id)
+            except Exception:
+                pass
+            self.call_mode.pop(chat_id, None)
+            await asyncio.sleep(1.5)
+        log.info("Memutar %s di %s: %s", "VIDEO" if track.video else "audio", chat_id, track.path[:120])
         if track.video:
             kwargs = {"audio_parameters": AudioQuality.HIGH}
             vp = self._video_params()
@@ -156,6 +168,7 @@ class Player:
                     "admin dengan izin *Kelola obrolan suara*"
                 ) from e
             raise
+        self.call_mode[chat_id] = mode
         self.paused.discard(chat_id)
 
     async def enqueue(self, chat_id: int, track: Track) -> int:
@@ -237,6 +250,7 @@ class Player:
 
     async def _leave(self, chat_id: int) -> None:
         self.paused.discard(chat_id)
+        self.call_mode.pop(chat_id, None)
         try:
             await self._calls("leave_call", "leave_group_call", chat_id)
         except Exception:
