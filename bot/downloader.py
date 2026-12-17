@@ -31,6 +31,8 @@ class Track:
     requester_id: int = 0
     video: bool = False
     query: str = ""  # diisi kalau lagu baru diunduh saat gilirannya (playlist)
+    stream_audio: str = ""  # URL audio terpisah saat video di-stream langsung
+    headers: dict | None = None  # header HTTP untuk stream langsung
     added: float = field(default_factory=time.time)
 
 
@@ -169,7 +171,31 @@ def _download(info: dict, as_mp3: bool, video: bool = False) -> str:
     raise _friendly(last_err or Exception("unknown"))
 
 
-async def fetch(query: str, as_mp3: bool = False, video: bool = False) -> Track:
+def _stream_urls(info: dict) -> tuple[str, str, dict]:
+    """Ambil URL stream video (+ audio terpisah) tanpa mengunduh. Return (video, audio, headers)."""
+    url = _source_url(info)
+    last_err: Exception | None = None
+    for clients in _CLIENT_FALLBACKS:
+        opts = _opts()
+        opts["format"] = _video_format()
+        if clients:
+            opts["extractor_args"] = {"youtube": {"player_client": clients}}
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                r = ydl.extract_info(url, download=False)
+            formats = r.get("requested_formats") or []
+            if len(formats) >= 2:
+                v, a = formats[0], formats[1]
+                return v["url"], a["url"], v.get("http_headers") or {}
+            if r.get("url"):
+                return r["url"], "", r.get("http_headers") or {}
+        except yt_dlp.utils.DownloadError as e:
+            last_err = e
+            log.warning("Ambil stream gagal (client=%s): %s", clients or "default", e)
+    raise _friendly(last_err or Exception("stream tidak ditemukan"))
+
+
+async def fetch(query: str, as_mp3: bool = False, video: bool = False, stream: bool | None = None) -> Track:
     info = await asyncio.to_thread(_extract, query)
     if info.get("is_live"):
         raise DownloadError("Siaran live tidak didukung")
@@ -180,6 +206,27 @@ async def fetch(query: str, as_mp3: bool = False, video: bool = False) -> Track:
         raise DownloadError(f"Durasi {jenis} maksimal {limit // 60} menit")
 
     key = _key(info) + (f"_h{config.VIDEO_QUALITY}" if video else "")
+    if stream is None:
+        stream = video and bool(config.VIDEO_STREAM)
+
+    cached = _cached(key, as_mp3)
+    if video and stream and not cached:
+        # video: langsung stream dari YouTube supaya cepat masuk video chat
+        try:
+            v_url, a_url, headers = await asyncio.to_thread(_stream_urls, info)
+            return Track(
+                title=info.get("title") or "Tanpa judul",
+                duration=duration,
+                path=v_url,
+                url=_source_url(info),
+                uploader=info.get("uploader") or info.get("channel") or "",
+                video=True,
+                stream_audio=a_url,
+                headers=headers,
+            )
+        except DownloadError:
+            log.warning("Stream langsung gagal, unduh dulu")
+
     lock = _locks.setdefault(key, asyncio.Lock())
     async with lock:
         path = _cached(key, as_mp3) or await asyncio.to_thread(_download, info, as_mp3, video)

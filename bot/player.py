@@ -51,7 +51,7 @@ class Player:
         return q[0] if q else None
 
     def files_in_use(self) -> set[str]:
-        return {t.path for q in self.queues.values() for t in q if t.path}
+        return {t.path for q in self.queues.values() for t in q if t.path and not t.path.startswith("http")}
 
     async def ensure_assistant(self, chat_id: int) -> None:
         """Pastikan akun assistant ada di grup; kalau belum, join lewat link undangan bot."""
@@ -123,7 +123,15 @@ class Player:
             required = getattr(MediaStream.Flags, "REQUIRED", None)
             if required is not None:
                 kwargs["video_flags"] = required  # wajib ada gambar, jangan diam-diam audio saja
-            stream = MediaStream(track.path, **kwargs)
+            if track.stream_audio:
+                kwargs["audio_path"] = track.stream_audio
+            if track.headers:
+                kwargs["headers"] = track.headers
+            try:
+                stream = MediaStream(track.path, **kwargs)
+            except TypeError:
+                kwargs.pop("headers", None)
+                stream = MediaStream(track.path, **kwargs)
         else:
             stream = MediaStream(
                 track.path,
@@ -133,6 +141,12 @@ class Player:
         try:
             await self.calls.play(chat_id, stream)
         except Exception as e:
+            if track.path.startswith("http") and track.url:
+                # stream langsung gagal: unduh dulu lalu coba sekali lagi
+                log.warning("Stream langsung gagal (%s), mengunduh video dulu", e)
+                fetched = await downloader.fetch(track.url, video=True, stream=False)
+                track.path, track.stream_audio, track.headers = fetched.path, "", None
+                return await self._play(chat_id, track)
             name = type(e).__name__
             if "NoActive" in name or "GROUPCALL" in str(e).upper():
                 raise VoiceChatError(

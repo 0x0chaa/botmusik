@@ -23,6 +23,7 @@ MAX_PLAYLIST = _int("MAX_PLAYLIST", 25)  # maksimal lagu yang diambil dari 1 pla
 
 # Video (/vplay)
 VIDEO_QUALITY = _int("VIDEO_QUALITY", 480)  # 360 / 480 / 720 / 1080
+VIDEO_STREAM = _int("VIDEO_STREAM", 1)  # 1 = video di-stream langsung (cepat), 0 = unduh dulu
 MAX_VIDEO_CHATS = _int("MAX_VIDEO_CHATS", 4)  # grup yang boleh streaming video bersamaan
 MAX_VIDEO_DURATION = _int("MAX_VIDEO_DURATION_MIN", 300) * 60  # batas video (5 jam), 0 = tanpa batas
 
