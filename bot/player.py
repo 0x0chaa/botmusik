@@ -35,6 +35,7 @@ class Player:
         self.paused: set[int] = set()
         self.locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.joined: set[int] = set()
+        self.np_msgs: dict[int, list[int]] = defaultdict(list)  # pesan "Sekarang diputar" per grup
         self.calls.on_update(fl.stream_end())(self._on_stream_end)
 
     async def start(self) -> None:
@@ -190,10 +191,25 @@ class Player:
     async def skip(self, chat_id: int) -> Track | None:
         return await self._advance(chat_id)
 
+    def remember_np(self, chat_id: int, msg) -> None:
+        """Catat pesan 'Sekarang diputar' supaya bisa dihapus saat /end."""
+        if msg is not None and getattr(msg, "id", None):
+            self.np_msgs[chat_id].append(msg.id)
+
+    async def clear_np(self, chat_id: int) -> None:
+        ids = self.np_msgs.pop(chat_id, [])
+        if not ids:
+            return
+        try:
+            await self.bot.delete_messages(chat_id, ids)
+        except Exception:
+            pass
+
     async def stop(self, chat_id: int) -> None:
         async with self.locks[chat_id]:
             self.queues.pop(chat_id, None)
             await self._leave(chat_id)
+        await self.clear_np(chat_id)
 
     async def refresh(self, chat_id: int) -> None:
         """Reset total untuk satu grup: kosongkan antrean, keluar VC, lupakan cache assistant."""
@@ -201,6 +217,7 @@ class Player:
             self.queues.pop(chat_id, None)
             self.paused.discard(chat_id)
             await self._leave(chat_id)
+        await self.clear_np(chat_id)
         self.joined.discard(chat_id)
         await self.ensure_assistant(chat_id)
 
@@ -252,6 +269,8 @@ class Player:
         )
         try:
             sent = await self.bot.send_message(chat_id, emoji.apply(text), reply_markup=markup)
+            if nxt:
+                self.remember_np(chat_id, sent)
             if not nxt:
                 asyncio.create_task(self._delete_later(sent, 10))
         except FloodWait as e:

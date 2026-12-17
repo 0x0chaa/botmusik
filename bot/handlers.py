@@ -278,6 +278,7 @@ def register(bot: Client, player: Player | None) -> None:
             text = f"➕ **Masuk antrean #{pos}:** {icon} {track.title} ({fmt_duration(track.duration)})"
             return await _safe(status.edit, text, reply_markup=CLOSE_ONLY, disable_web_page_preview=True)
         await _show_controls(status, text)
+        player.remember_np(chat_id, status)
 
     async def _play_spotify(m: Message, status: Message, url: str, video: bool):
         chat_id = m.chat.id
@@ -332,6 +333,7 @@ def register(bot: Client, player: Player | None) -> None:
         msg = head + extra + f"\nDiminta oleh: {requester}"
         if first_pos == 0:
             await _show_controls(status, msg)
+            player.remember_np(chat_id, status)
         else:
             await _safe(status.edit, msg, reply_markup=CLOSE_ONLY, disable_web_page_preview=True)
 
