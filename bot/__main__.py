@@ -61,33 +61,51 @@ async def main() -> None:
     handlers.register(bot, player)
 
     async def warmup() -> None:
-        """Muat daftar chat assistant di belakang (cache grup + daftar /broadcast)."""
+        """Muat daftar grup assistant di belakang, paling sering sekali sehari
+        (memuat semua chat tiap restart memicu limit Telegram)."""
         if not assistant:
             return
+        import time as _time
+
+        stamp = os.path.join(config.DATA_DIR, "warmup.ts")
         try:
-            async for d in assistant.get_dialogs():
+            if _time.time() - os.path.getmtime(stamp) < 86400:
+                log.info("Daftar grup assistant sudah dimuat <24 jam lalu, dilewati")
+                return
+        except OSError:
+            pass
+        await asyncio.sleep(60)
+        try:
+            async for d in assistant.get_dialogs(limit=300):
                 if d.chat and d.chat.type.name in ("GROUP", "SUPERGROUP"):
                     chats.add(d.chat.id)
+            with open(stamp, "w") as f:
+                f.write(str(_time.time()))
             log.info("Daftar grup assistant selesai dimuat")
-        except Exception:
-            log.warning("Gagal memuat daftar chat assistant")
+        except Exception as e:
+            log.warning("Gagal memuat daftar chat assistant: %s", e)
 
     async def watchdog() -> None:
-        """Cek koneksi ke Telegram tiap menit. Kalau macet 3x berturut-turut,
-        keluar supaya Docker menyalakan ulang bot dengan koneksi baru."""
+        """Cek koneksi bot ke Telegram. Restart hanya kalau benar-benar macet lama.
+        FloodWait / transport flood BUKAN koneksi mati: tunggu saja, jangan restart
+        (restart justru menambah permintaan ke Telegram)."""
+        from pyrogram.errors import FloodWait
+
+        await asyncio.sleep(600)  # jangan restart di 10 menit pertama
         fails = 0
         while True:
-            await asyncio.sleep(60)
+            await asyncio.sleep(120)
             try:
-                await asyncio.wait_for(bot.get_me(), 20)
-                if assistant:
-                    await asyncio.wait_for(assistant.get_me(), 20)
+                await asyncio.wait_for(bot.get_me(), 60)
+                fails = 0
+            except FloodWait as e:
+                log.warning("Watchdog: Telegram minta tunggu %ss (bukan koneksi mati)", e.value)
                 fails = 0
             except Exception as e:
                 fails += 1
-                log.warning("Watchdog: koneksi Telegram bermasalah (%d/3): %s", fails, e)
-                if fails >= 3:
-                    log.error("Watchdog: koneksi macet, bot di-restart otomatis")
+                log.warning("Watchdog: koneksi bot bermasalah (%d/5): %s", fails, e)
+                if fails >= 5:
+                    log.error("Watchdog: koneksi macet >10 menit, bot di-restart otomatis")
                     os._exit(1)
 
     watch = asyncio.create_task(watchdog())
